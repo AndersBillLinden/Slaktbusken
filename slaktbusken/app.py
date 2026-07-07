@@ -25,6 +25,8 @@ from slaktbusken.services.import_service import ImportError as ImportServiceErro
 from slaktbusken.services.import_service import ImportService
 from slaktbusken.services.project_service import MergeInProgressError, ProjectService
 from slaktbusken.services.report_service import ReportService
+from slaktbusken.services.text_export_service import TextExportService
+from slaktbusken.services.text_import_service import TextImportService
 from slaktbusken.services.translation_service import TranslationService
 from slaktbusken.services.validation_service import ValidationService
 from slaktbusken.ui.dialogs.delete_person_dialog import DeletePersonDialog
@@ -243,6 +245,10 @@ class Application:
             self.validation_service, self.report_service
         )
         self.export_service = ExportService(self.report_service)
+        self.text_import_service = TextImportService(
+            self.validation_service, self.report_service
+        )
+        self.text_export_service = TextExportService(self.report_service)
         self.translation_service = TranslationService()
         self.delete_service = DeleteService(self.project_service)
 
@@ -1546,6 +1552,87 @@ class Application:
                 self.main_window,
                 "Exportfel",
                 f"Kunde inte exportera GEDCOM-filen:\n{e}",
+            )
+        finally:
+            self.main_window.hide_progress()
+
+    def import_antext(self) -> None:
+        """Import a Släktbuske anträd-text file into the current project."""
+        path, _ = QFileDialog.getOpenFileName(
+            self.main_window,
+            "Importera anträd-text",
+            "",
+            "Anträd-text (*.antext);;Alla filer (*)",
+        )
+        if not path:
+            return
+
+        self.main_window.show_progress("Importerar anträd-text...")
+        QApplication.processEvents()
+        try:
+            project_data = self.project_service.data
+            if self.project_service.project_path is None:
+                return
+
+            result = self.text_import_service.run(project_data, Path(path))
+            summary = self.text_import_service.format_result(result)
+            self._update_status()
+            self._update_diagram_panel()
+
+            QMessageBox.information(
+                self.main_window,
+                "Import slutförd",
+                summary,
+            )
+
+            if (
+                project_data.project.main_person_id is None
+                and project_data.persons
+            ):
+                self._prompt_select_main_person(project_data)
+
+        except FileNotFoundError as e:
+            QMessageBox.critical(self.main_window, "Fel", str(e))
+        except Exception as e:
+            QMessageBox.critical(
+                self.main_window,
+                "Importfel",
+                f"Kunde inte importera anträd-text-filen:\n{e}",
+            )
+        finally:
+            self.main_window.hide_progress()
+
+    def export_antext(self) -> None:
+        """Export the current project to a Släktbuske anträd-text file."""
+        path, _ = QFileDialog.getSaveFileName(
+            self.main_window,
+            "Exportera anträd-text",
+            "",
+            "Anträd-text (*.antext);;Alla filer (*)",
+        )
+        if not path:
+            return
+
+        self.main_window.show_progress("Exporterar anträd-text...")
+        QApplication.processEvents()
+        try:
+            project_data = self.project_service.data
+            if self.project_service.project_path is None:
+                return
+
+            result = self.text_export_service.run(project_data, Path(path))
+            summary = self.report_service.format_export_result(result)
+
+            QMessageBox.information(
+                self.main_window,
+                "Export slutförd",
+                summary,
+            )
+        except Exception as e:
+            QMessageBox.critical(
+                self.main_window,
+                "Exportfel",
+                f"Kunde inte exportera anträd-text-filen:\n{e}",
             )
         finally:
             self.main_window.hide_progress()

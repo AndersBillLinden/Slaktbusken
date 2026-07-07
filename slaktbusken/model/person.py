@@ -27,3 +27,4 @@ class Person:
     notes: str = ""
     title: Optional[str] = None        # e.g., 'Fil.Dr' (max 100 chars)
     occupation: Optional[str] = None   # e.g., 'Lektor' (max 100 chars)
+    personnummer: Optional[str] = None  # Swedish personal identity number, e.g. '19711125-5100'
