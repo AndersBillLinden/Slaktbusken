@@ -1,7 +1,8 @@
 """Diagram panel for displaying family tree diagrams.
 
 Provides the main diagram view area with a QGraphicsScene and a
-custom ZoomableGraphicsView supporting mouse-wheel zoom from 25% to 400%.
+custom ZoomableGraphicsView supporting mouse-wheel zoom up to 400% with
+effectively unlimited zoom-out.
 Supports switching between Family, Ancestry, and Descendants views.
 """
 
@@ -41,7 +42,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 # Zoom limits as scale factors (1.0 = 100%)
-_MIN_ZOOM = 0.01
+# Zoom-out is effectively unlimited: the floor is a tiny epsilon that only
+# prevents a degenerate zero/negative scale transform, not a practical limit.
+_MIN_ZOOM = 1e-6
 _MAX_ZOOM = 4.0
 _ZOOM_STEP = 1.15  # Each wheel notch scales by 15%
 
@@ -49,8 +52,9 @@ _ZOOM_STEP = 1.15  # Each wheel notch scales by 15%
 class ZoomableGraphicsView(QGraphicsView):
     """A QGraphicsView with mouse-wheel zoom support.
 
-    Supports smooth zooming between 25% and 400% using the mouse
-    wheel while holding Ctrl, or always (depending on configuration).
+    Supports smooth zooming in up to 400% and out with no practical
+    limit, using the mouse wheel while holding Ctrl, or always
+    (depending on configuration).
 
     Signals:
         zoom_changed: Emitted when the zoom level changes, with the
@@ -88,8 +92,8 @@ class ZoomableGraphicsView(QGraphicsView):
     def wheelEvent(self, event: QWheelEvent) -> None:
         """Handle mouse wheel zoom.
 
-        Zooms in/out when the mouse wheel is scrolled, clamping
-        to the 25%-400% range.
+        Zooms in/out when the mouse wheel is scrolled, capped at 400%
+        zoom-in with effectively unlimited zoom-out.
 
         Args:
             event: The wheel event.
@@ -125,7 +129,8 @@ class ZoomableGraphicsView(QGraphicsView):
         """Set the zoom level to a specific factor.
 
         Args:
-            factor: Desired zoom factor (clamped to 0.25–4.0).
+            factor: Desired zoom factor (capped at 4.0; the lower bound is a
+                tiny epsilon so zoom-out is effectively unlimited).
         """
         factor = max(_MIN_ZOOM, min(_MAX_ZOOM, factor))
         scale_change = factor / self._zoom_factor
