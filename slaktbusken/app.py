@@ -1294,7 +1294,7 @@ class Application:
         path, _ = QFileDialog.getOpenFileName(
             self.main_window,
             "Öppna projekt",
-            "",
+            self._last_project_dir(),
             "Släktbuske-filer (*.json.gz);;Alla filer (*)",
         )
         if not path:
@@ -2694,6 +2694,21 @@ class Application:
             return True
         else:
             return False
+
+    def _last_project_dir(self) -> str:
+        """Return the folder of the most recently opened project, or "".
+
+        Used as the starting directory for the Open Project dialog so it
+        reopens in the folder where the user last opened a project. Falls
+        back to "" (the platform default) when there is no valid recent
+        folder.
+        """
+        recent = self.app_settings_service.get_recent_projects()
+        if recent:
+            parent = Path(recent[0]).parent
+            if parent.exists():
+                return str(parent)
+        return ""
 
     def _refresh_recent_projects_menu(self) -> None:
         """Refresh the recent projects submenu in the main window."""
