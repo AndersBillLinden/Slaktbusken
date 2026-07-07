@@ -812,9 +812,16 @@ def _find_parent_family(
 
     Returns:
         Den familj där personen förekommer som barn, eller None.
+
+    Om personen är barn i flera familjer (t.ex. en tom/felaktig familj utöver
+    den riktiga) föredras en familj som faktiskt har föräldrar (partners), så
+    att kända föräldrar inte visas som "lägg till förälder". Faller tillbaka
+    till första barn-familjen om ingen har föräldrar.
     """
     families = find_parent_families(project_data, person_id)
-    return families[0] if families else None
+    if not families:
+        return None
+    return next((f for f in families if f.partners), families[0])
 
 
 def _find_parent_families(
