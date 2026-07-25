@@ -182,34 +182,38 @@
                 '<path d="M15 0 C6.716 0 0 6.716 0 15 C0 26 15 42 15 42'
                 + ' C15 42 30 26 30 15 C30 6.716 23.284 0 15 0 Z" fill="#000"/>';
 
+            // The pin geometry stays in a 30x42 viewBox but is rendered at 70%
+            // (21x29). The inner symbols are drawn a bit larger within the head
+            // so they remain visible at the reduced size.
             function pinIcon(innerSvg) {
                 var html =
-                    '<svg width="30" height="42" viewBox="0 0 30 42">'
+                    '<svg width="21" height="29" viewBox="0 0 30 42">'
                     + _PIN_BODY + innerSvg + '</svg>';
                 return L.divIcon({
                     className: 'symbol-marker',
                     html: html,
-                    iconSize: [30, 42],
-                    iconAnchor: [15, 42],   // bottom tip on the target
-                    popupAnchor: [0, -38]
+                    iconSize: [21, 29],
+                    iconAnchor: [10.5, 29],   // bottom tip on the target
+                    popupAnchor: [0, -27]
                 });
             }
 
             // White inner symbols. Genealogy convention: * (star) for birth,
             // † (cross) for death.
             var _STAR_WHITE =
-                '<g transform="translate(6.6,5.6) scale(0.7)" fill="#fff">'
+                '<g transform="translate(4.8,4.8) scale(0.85)" fill="#fff">'
                 + '<path d="M12 2l3.09 6.26 6.91 1-5 4.87 1.18 6.88L12 17.77'
                 + ' 5.82 20.51 7 13.63l-5-4.87 6.91-1z"/></g>';
-            // Cross with equal 4px bar thickness, sitting a little lower in the head.
+            // Latin cross with 5px bars, filling more of the head.
             var _CROSS_WHITE =
-                '<path d="M13 9 h4 v4 h4 v4 h-4 v10 h-4 v-10 h-4 v-4 h4 z" fill="#fff"/>';
+                '<path d="M12.5 6 h5 v4 h5.5 v5 h-5.5 v11 h-5 v-11 h-5.5 v-5 h5.5 z"'
+                + ' fill="#fff"/>';
             var _BOTH_WHITE =
-                '<g transform="translate(4.6,9.6) scale(0.45)" fill="#fff">'
+                '<g transform="translate(3.26,8.76) scale(0.52)" fill="#fff">'
                 + '<path d="M12 2l3.09 6.26 6.91 1-5 4.87 1.18 6.88L12 17.77'
                 + ' 5.82 20.51 7 13.63l-5-4.87 6.91-1z"/></g>'
-                + '<g transform="translate(12.5,6) scale(0.5)" fill="#fff">'
-                + '<path d="M13 9 h4 v4 h4 v4 h-4 v10 h-4 v-10 h-4 v-4 h4 z"/></g>';
+                + '<g transform="translate(11.8,5.72) scale(0.58)" fill="#fff">'
+                + '<path d="M12.5 6 h5 v4 h5.5 v5 h-5.5 v11 h-5 v-11 h-5.5 v-5 h5.5 z"/></g>';
 
             var STAR_ICON = pinIcon(_STAR_WHITE);
             var CROSS_ICON = pinIcon(_CROSS_WHITE);
