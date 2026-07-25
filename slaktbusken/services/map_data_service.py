@@ -11,6 +11,7 @@ import json
 from dataclasses import asdict, dataclass, field
 from typing import Optional
 
+from slaktbusken.model.place import Place
 from slaktbusken.model.project import ProjectData
 from slaktbusken.reports.geographic import residence_places_for_person
 
@@ -67,6 +68,19 @@ class MapMarker:
     events: list[MapEvent] = field(default_factory=list)
 
 
+@dataclass
+class PlaceTarget:
+    """A place tied to a person, to be located/edited (e.g. birth or death).
+
+    ``label`` is a human-readable description of how the place relates to the
+    person (e.g. "Födelseort"), and ``place`` is the actual Place object whose
+    coordinates may be set.
+    """
+
+    label: str
+    place: Place
+
+
 # --- Helper functions ---
 
 
@@ -113,6 +127,51 @@ def _sort_key_for_event(map_event: MapEvent):
 
 
 # --- Public API ---
+
+
+def resolve_person_place_targets(data: ProjectData, person_id: str) -> list[PlaceTarget]:
+    """Collect the places tied to a person's birth and death events.
+
+    Looks up the person's first birth event and first death event that each
+    reference a place, and returns the corresponding Place objects wrapped in
+    PlaceTarget with a Swedish label. If a single place serves as both birth
+    and death location, it is returned once with a combined label.
+
+    Places are returned whether or not they already have coordinates, so the
+    caller can offer to set missing coordinates.
+
+    Args:
+        data: The full project data.
+        person_id: The person whose places to resolve.
+
+    Returns:
+        Ordered list of PlaceTarget (birth first, then death), possibly empty.
+    """
+    place_map = {place.id: place for place in data.places}
+
+    def _first_place_for_type(event_type: str) -> Optional[Place]:
+        for event in data.events:
+            if event.type != event_type:
+                continue
+            if event.place is None:
+                continue
+            if not any(p.person_id == person_id for p in event.participants):
+                continue
+            return place_map.get(event.place.place_id)
+        return None
+
+    birth_place = _first_place_for_type("birth")
+    death_place = _first_place_for_type("death")
+
+    targets: list[PlaceTarget] = []
+    if birth_place is not None and death_place is not None and birth_place.id == death_place.id:
+        targets.append(PlaceTarget(label="Födelse- och dödsort", place=birth_place))
+        return targets
+    if birth_place is not None:
+        targets.append(PlaceTarget(label="Födelseort", place=birth_place))
+    if death_place is not None:
+        targets.append(PlaceTarget(label="Dödsort", place=death_place))
+    return targets
 
 
 def build_markers_for_person(data: ProjectData, person_id: str) -> list[MapMarker]:

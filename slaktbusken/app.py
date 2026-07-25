@@ -928,31 +928,78 @@ class Application:
         panel.apply_dna_match_filter(matched_person_ids, select_person_id=person_id)
 
     def show_person_map(self, person_id: str) -> None:
-        """Open map dialog showing places for a person's events."""
-        from slaktbusken.services.map_data_service import build_markers_for_person
+        """Open map dialog showing places for a person's events.
+
+        If the person has birth/death places but none of them have coordinates,
+        offer to set the coordinates via the place picker and, once saved, show
+        the map straight away.
+        """
+        from slaktbusken.services.map_data_service import (
+            build_markers_for_person,
+            resolve_person_place_targets,
+        )
         from slaktbusken.ui.dialogs.map_dialog import MapDialog
 
-        markers = build_markers_for_person(self.project_service.data, person_id)
+        data = self.project_service.data
+        markers = build_markers_for_person(data, person_id)
         if not markers:
-            QMessageBox.information(
-                self.main_window,
-                "Karta",
-                "Personen har inga händelser kopplade till platser med koordinater.",
-            )
-            return
+            # No coordinates yet — if the person has places, offer to set them.
+            targets = resolve_person_place_targets(data, person_id)
+            if targets:
+                reply = QMessageBox.question(
+                    self.main_window,
+                    "Karta",
+                    "Personens orter saknar koordinater. Vill du ange dem nu?",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.Yes,
+                )
+                if reply == QMessageBox.StandardButton.Yes and (
+                    self._pick_person_place_coordinates(person_id, targets)
+                ):
+                    markers = build_markers_for_person(data, person_id)
 
-        # Resolve person name for dialog title
+            if not markers:
+                QMessageBox.information(
+                    self.main_window,
+                    "Karta",
+                    "Personen har inga händelser kopplade till platser med koordinater.",
+                )
+                return
+
+        dialog = MapDialog(
+            markers, f"Karta — {self._person_display_name(person_id)}", parent=self.main_window
+        )
+        dialog.person_navigation_requested.connect(self._handle_map_navigation)
+        dialog.exec()
+
+    def _pick_person_place_coordinates(self, person_id: str, targets: list) -> bool:
+        """Open the coordinate picker for a person's places; return True if saved.
+
+        Lets the user set coordinates on the places tied to the person's birth
+        and death events by clicking a map or searching (geocoding), then writes
+        the chosen coordinates back onto the shared Place objects.
+        """
+        from slaktbusken.ui.dialogs.place_picker_dialog import PlacePickerDialog
+
+        dialog = PlacePickerDialog(
+            targets,
+            f"Ange koordinater — {self._person_display_name(person_id)}",
+            parent=self.main_window,
+        )
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.project_service.mark_changed()
+            self._update_status()
+            return True
+        return False
+
+    def _person_display_name(self, person_id: str) -> str:
+        """Resolve a person's display name, falling back to the id."""
         person = next(
             (p for p in self.project_service.data.persons if p.id == person_id), None
         )
         if person and person.names:
-            name = f"{person.names[0].given} {person.names[0].surname}".strip()
-        else:
-            name = person_id
-
-        dialog = MapDialog(markers, f"Karta — {name}", parent=self.main_window)
-        dialog.person_navigation_requested.connect(self._handle_map_navigation)
-        dialog.exec()
+            return f"{person.names[0].given} {person.names[0].surname}".strip()
+        return person_id
 
     def show_all_events_map(self) -> None:
         """Open map dialog showing all project events."""

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Välj plats på karta</title>
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+          crossorigin="anonymous" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body {
+            width: 100%;
+            height: 100%;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-size: 14px;
+        }
+        #map { width: 100%; height: 100%; }
+        .hint {
+            position: absolute;
+            top: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 6px 12px;
+            border-radius: 6px;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+            color: #333;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    <div class="hint">Klicka på kartan för att placera vald ort.</div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+            crossorigin="anonymous"></script>
+    <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+    <script>
+        window.PLACE_DATA = $$PLACE_DATA$$;
+    </script>
+    <script>
+        (function () {
+            "use strict";
+
+            var bridge = null;
+            var map = null;
+            var markers = {};       // index -> L.marker
+            var activeIndex = 0;
+
+            function initBridge(callback) {
+                if (typeof QWebChannel !== "undefined") {
+                    new QWebChannel(qt.webChannelTransport, function (channel) {
+                        bridge = channel.objects.bridge;
+                        if (callback) callback();
+                    });
+                } else {
+                    bridge = {
+                        pointPicked: function (lat, lng) {
+                            console.log("pointPicked", lat, lng);
+                        }
+                    };
+                    if (callback) callback();
+                }
+            }
+
+            function markerColorIcon(active) {
+                // Use Leaflet's default icon; scale via className opacity for active state.
+                return L.divIcon({
+                    className: "",
+                    html: '<div style="width:18px;height:18px;border-radius:50% 50% 50% 0;'
+                        + 'background:' + (active ? '#d33' : '#3878c7') + ';'
+                        + 'transform:rotate(-45deg);border:2px solid #fff;'
+                        + 'box-shadow:0 1px 3px rgba(0,0,0,0.4);"></div>',
+                    iconSize: [18, 18],
+                    iconAnchor: [9, 18]
+                });
+            }
+
+            function setMarker(index, lat, lng) {
+                if (markers[index]) {
+                    markers[index].setLatLng([lat, lng]);
+                } else {
+                    markers[index] = L.marker([lat, lng], {
+                        icon: markerColorIcon(index === activeIndex)
+                    }).addTo(map);
+                    var label = (window.PLACE_DATA[index] || {}).label || "";
+                    if (label) {
+                        markers[index].bindTooltip(label);
+                    }
+                }
+            }
+
+            function refreshMarkerColors() {
+                Object.keys(markers).forEach(function (key) {
+                    var i = parseInt(key, 10);
+                    markers[i].setIcon(markerColorIcon(i === activeIndex));
+                });
+            }
+
+            // ---- Functions callable from Python via runJavaScript ----
+
+            // Move/create the active marker and recenter on it.
+            window.setPlaceCoord = function (index, lat, lng) {
+                if (map === null) return;
+                setMarker(index, lat, lng);
+                if (index === activeIndex) {
+                    map.setView([lat, lng], Math.max(map.getZoom(), 10));
+                }
+            };
+
+            // Switch which place is "active" (affects click target and colors).
+            window.setActiveIndex = function (index) {
+                activeIndex = index;
+                refreshMarkerColors();
+                if (map && markers[index]) {
+                    map.setView(markers[index].getLatLng(), Math.max(map.getZoom(), 10));
+                }
+            };
+
+            function initMap() {
+                map = L.map("map").setView([59.33, 18.06], 4); // default: Sweden-ish
+
+                L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                    maxZoom: 19
+                }).addTo(map);
+
+                // Place initial markers for targets that already have coordinates.
+                var data = window.PLACE_DATA || [];
+                var bounds = [];
+                for (var i = 0; i < data.length; i++) {
+                    if (data[i].latitude !== null && data[i].longitude !== null) {
+                        setMarker(i, data[i].latitude, data[i].longitude);
+                        bounds.push([data[i].latitude, data[i].longitude]);
+                    }
+                }
+                if (bounds.length === 1) {
+                    map.setView(bounds[0], 10);
+                } else if (bounds.length > 1) {
+                    map.fitBounds(bounds, { padding: [60, 60] });
+                }
+
+                // Clicking the map assigns coordinates to the active place.
+                map.on("click", function (e) {
+                    if (bridge && bridge.pointPicked) {
+                        bridge.pointPicked(e.latlng.lat, e.latlng.lng);
+                    }
+                });
+            }
+
+            initBridge(function () {
+                initMap();
+            });
+        })();
+    </script>
+</body>
+</html>

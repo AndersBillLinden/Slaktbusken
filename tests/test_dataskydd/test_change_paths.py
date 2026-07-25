@@ -433,6 +433,7 @@ KNOWN_MARK_SITES = {
     ("app.py", "_handle_connection_override"): "Person_Editor",
     ("app.py", "show_source_editor"): "Source_Editor",
     ("app.py", "show_place_editor"): "Place_Editor",
+    ("app.py", "_pick_person_place_coordinates"): "Place_Editor",
     ("app.py", "show_place_translation_editor"): "Place_Translation_Editor",
     ("app.py", "show_source_translation_editor"): "Source_Editor",
     ("app.py", "show_dna_editor"): "Dna_Editor",
