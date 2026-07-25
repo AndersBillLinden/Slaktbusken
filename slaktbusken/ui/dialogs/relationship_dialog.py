@@ -198,7 +198,9 @@ class RelationshipDialog(QDialog):
         # --- Result text area ---
         self._result_label = QLabel("")
         self._result_label.setWordWrap(True)
-        self._result_label.setStyleSheet("font-size: 13pt; padding: 6px;")
+        self._result_label.setStyleSheet(
+            "font-size: 13pt; padding: 6px; color: palette(window-text);"
+        )
         self._result_label.setMinimumHeight(40)
         main_layout.addWidget(self._result_label)
 

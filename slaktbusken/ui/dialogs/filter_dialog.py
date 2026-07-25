@@ -184,7 +184,7 @@ class FilterDialog(QDialog):
 
         # Individual event types
         ind_label = QLabel("Individuella händelser:")
-        ind_label.setStyleSheet("font-weight: bold;")
+        ind_label.setStyleSheet("font-weight: bold; color: palette(window-text);")
         scroll_inner.addWidget(ind_label)
         for event_key, event_label in INDIVIDUAL_EVENT_TYPES:
             cb = QCheckBox(event_label)
@@ -193,7 +193,7 @@ class FilterDialog(QDialog):
 
         # Family event types
         fam_label = QLabel("Familjehändelser:")
-        fam_label.setStyleSheet("font-weight: bold;")
+        fam_label.setStyleSheet("font-weight: bold; color: palette(window-text);")
         scroll_inner.addWidget(fam_label)
         for event_key, event_label in FAMILY_EVENT_TYPES:
             cb = QCheckBox(event_label)

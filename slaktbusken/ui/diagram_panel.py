@@ -178,6 +178,7 @@ class DiagramPanel(QWidget):
         self._person_box_config: Optional[PersonBoxConfig] = None
         self._diagram_settings = None
         self._project_folder: Optional[Path] = None
+        self._theme: str = "light"
 
         self._scene = QGraphicsScene(self)
         self._view = ZoomableGraphicsView(self._scene, self)
@@ -270,11 +271,36 @@ class DiagramPanel(QWidget):
             settings: DiagramSettings med djupinställningar.
         """
         self._diagram_settings = settings
-        # Apply background color
-        if hasattr(settings, 'background_color') and settings.background_color:
-            from PySide6.QtGui import QBrush, QColor
-            self._scene.setBackgroundBrush(QBrush(QColor(settings.background_color)))
+        self._apply_background()
         self._refresh_diagram()
+
+    def set_theme(self, theme: str) -> None:
+        """Set the colour theme ("light"/"dark"/"system") for the canvas and boxes."""
+        from slaktbusken.ui.theme import effective_theme
+        from slaktbusken.ui.widgets.person_box import set_person_box_theme
+        from slaktbusken.ui.widgets.placeholder_box import set_placeholder_box_theme
+
+        self._theme = effective_theme(theme)
+        self._apply_background()
+        set_person_box_theme(self._theme)
+        set_placeholder_box_theme(self._theme)
+        # Repaint existing boxes with the new colours.
+        self._scene.update()
+
+    def _apply_background(self) -> None:
+        """Set the scene background from the current theme and diagram settings.
+
+        In dark mode the canvas uses a fixed dark colour; in light mode it uses
+        the user-configured background colour (or a light default).
+        """
+        from PySide6.QtGui import QBrush, QColor
+
+        if self._theme == "dark":
+            color = "#2b2b2b"
+        else:
+            settings = self._diagram_settings
+            color = getattr(settings, "background_color", None) or "#f0f0f0"
+        self._scene.setBackgroundBrush(QBrush(QColor(color)))
 
     def set_active_person(self, person_id: Optional[str]) -> None:
         """Set the active person and refresh the diagram.

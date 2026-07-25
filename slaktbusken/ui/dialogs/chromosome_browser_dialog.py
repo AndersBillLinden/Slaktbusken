@@ -269,7 +269,7 @@ class ChromosomeBrowserDialog(QDialog):
         total_segments = len(all_segments)
 
         header_name = QLabel(f"<b>{self._title}</b>")
-        header_name.setStyleSheet("font-size: 14px;")
+        header_name.setStyleSheet("font-size: 14px; color: palette(window-text);")
         layout.addWidget(header_name)
 
         header_summary = QLabel(

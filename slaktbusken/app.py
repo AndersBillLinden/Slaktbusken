@@ -338,8 +338,8 @@ class Application:
         # Refresh the person list and the diagram after research changes
         self._research_signals.changed.connect(self._on_research_changed)
 
-        # Apply saved theme
-        self._apply_theme(self.app_settings_service._settings.theme)
+        # Apply saved theme (application palette, diagram canvas, person list)
+        self._apply_theme_everywhere(self.app_settings_service._settings.theme)
 
         # Remember window sizes and positions (all windows, app-wide).
         self._install_window_geometry_keeper()
@@ -1767,6 +1767,12 @@ class Application:
                 dialog.selected_person_id
             )
 
+    def _apply_theme_everywhere(self, theme: str) -> None:
+        """Apply a colour theme to the whole application UI (no persistence)."""
+        self._apply_theme(theme)
+        self.main_window.diagram_panel.set_theme(theme)
+        self.main_window.person_list_panel.set_theme(theme)
+
     def show_settings(self) -> None:
         """Open the settings dialog for program-level preferences.
 
@@ -1790,21 +1796,26 @@ class Application:
             parent=self.main_window,
         )
 
+        # Preview theme changes live; revert if the dialog is cancelled.
+        original_theme = app_settings.theme
+        dialog.theme_changed.connect(self._apply_theme_everywhere)
+
         if dialog.exec() != SettingsDialog.DialogCode.Accepted:
+            self._apply_theme_everywhere(original_theme)
             return
 
         # Save all settings to app-level
         app_settings.startup_mode = dialog.startup_mode
-        app_settings.theme = dialog.theme
         app_settings.person_box_config = dialog.person_box_config
         app_settings.diagram_settings = dialog.diagram_settings
         app_settings.person_list_config = dialog.person_list_config
+        app_settings.theme = dialog.theme
         # The header menu and the dialog both control the research column.
         app_settings.column_visibility.research = app_settings.person_list_config.research
         self.app_settings_service.save(app_settings)
 
-        # Apply theme
-        self._apply_theme(app_settings.theme)
+        # Ensure the final theme is applied everywhere.
+        self._apply_theme_everywhere(app_settings.theme)
 
         # Apply to diagram panel for immediate re-render.
         panel = self.main_window.diagram_panel
@@ -2942,10 +2953,8 @@ class Application:
             # Apply app-level visual settings
             panel._person_box_config = app_settings.person_box_config
             panel._diagram_settings = app_settings.diagram_settings
-            # Apply background color from settings
-            if app_settings.diagram_settings.background_color:
-                from PySide6.QtGui import QBrush, QColor
-                panel._scene.setBackgroundBrush(QBrush(QColor(app_settings.diagram_settings.background_color)))
+            # Apply background color, honouring the current theme.
+            panel.set_theme(app_settings.theme)
 
             # Set active person to main_person_id if available
             main_person = project_data.project.main_person_id

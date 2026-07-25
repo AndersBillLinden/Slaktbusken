@@ -24,11 +24,24 @@ _BOX_HEIGHT = 50.0
 _CORNER_RADIUS = 4.0
 _DASH_PATTERN = [6.0, 4.0]
 
-# Colours
+# Colours — background/border/text are theme-dependent (see set_placeholder_box_theme).
 _BG_COLOR = QColor(245, 245, 245)
 _BORDER_COLOR = QColor(160, 160, 160)
 _TEXT_COLOR = QColor(120, 120, 120)
-_PLUS_COLOR = QColor(80, 150, 80)
+_PLUS_COLOR = QColor(80, 150, 80)  # theme-independent green accent
+
+
+def set_placeholder_box_theme(theme: str) -> None:
+    """Update the theme-dependent placeholder-box colours (see person_box)."""
+    global _BG_COLOR, _BORDER_COLOR, _TEXT_COLOR
+    if theme == "dark":
+        _BG_COLOR = QColor(0x33, 0x33, 0x33)
+        _BORDER_COLOR = QColor(0x77, 0x77, 0x77)
+        _TEXT_COLOR = QColor(0xB0, 0xB0, 0xB0)
+    else:
+        _BG_COLOR = QColor(245, 245, 245)
+        _BORDER_COLOR = QColor(160, 160, 160)
+        _TEXT_COLOR = QColor(120, 120, 120)
 
 
 class PlaceholderRole(Enum):

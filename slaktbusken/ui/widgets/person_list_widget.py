@@ -102,7 +102,7 @@ class PersonListWidget(QWidget):
 
         # Section label
         section_label = QLabel("Personer på fotot")
-        section_label.setStyleSheet("font-weight: bold;")
+        section_label.setStyleSheet("font-weight: bold; color: palette(window-text);")
         layout.addWidget(section_label)
 
         # Person list display

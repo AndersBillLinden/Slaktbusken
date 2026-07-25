@@ -1508,6 +1508,7 @@ class PersonListPanel(QWidget):
         self._descendant_ids: set[str] = set()
         self._lineage_main_person_id: str | None = None
         self._compact_mode: bool = False
+        self._theme: str = "light"
         self._syncing_from_diagram: bool = False
         self._refreshing: bool = False
         self._person_list_config = None  # Will be set via apply_person_list_config
@@ -1529,7 +1530,9 @@ class PersonListPanel(QWidget):
 
         # Title
         title_label = QLabel("Personlista")
-        title_label.setStyleSheet("font-weight: bold; font-size: 14px;")
+        title_label.setStyleSheet(
+            "font-weight: bold; font-size: 14px; color: palette(window-text);"
+        )
         layout.addWidget(title_label)
 
         # Button row: toggle + filter button
@@ -1639,6 +1642,9 @@ class PersonListPanel(QWidget):
         # Apply the column widths saved when the program was last closed
         self._restore_column_widths()
 
+        # Set explicit row colours from the start (see _apply_tree_stylesheet).
+        self._apply_tree_stylesheet()
+
     def resizeEvent(self, event: QResizeEvent) -> None:
         """Check panel width and toggle compact column mode accordingly."""
         super().resizeEvent(event)
@@ -1661,14 +1667,41 @@ class PersonListPanel(QWidget):
                 for label in self._FULL_HEADERS
             ]
             self._tree_widget.setHeaderLabels(headers)
-            self._tree_widget.setStyleSheet(
-                "QTreeWidget::item { padding-left: 2px; padding-right: 2px; }"
-            )
         else:
             self._tree_widget.setHeaderLabels(self._FULL_HEADERS)
-            self._tree_widget.setStyleSheet(
-                "QTreeWidget::item { padding-left: 6px; padding-right: 6px; }"
-            )
+
+        self._apply_tree_stylesheet()
+
+    def set_theme(self, theme: str) -> None:
+        """Set the colour theme ("light"/"dark"/"system") for the list stripes."""
+        from slaktbusken.ui.theme import effective_theme
+
+        self._theme = effective_theme(theme)
+        self._apply_tree_stylesheet()
+
+    def _apply_tree_stylesheet(self) -> None:
+        """Apply padding and explicit row colours to the tree.
+
+        The colours must be set explicitly: as soon as any stylesheet is applied
+        to the view, Qt stops honouring the palette's alternating-row colours and
+        falls back to a darker default. In light mode the stripes are white and
+        light grey; in dark mode they are two dark greys.
+        """
+        padding = 2 if self._compact_mode else 6
+        if self._theme == "dark":
+            base, alternate, text = "#232323", "#2d2d2d", "#dcdcdc"
+        else:
+            base, alternate, text = "#ffffff", "#f0f0f0", "#000000"
+        # The text colour must be set explicitly too: once a stylesheet with a
+        # background colour is applied to the view, the item text no longer
+        # reliably follows the palette, which produced light text on a light
+        # background in light mode.
+        self._tree_widget.setStyleSheet(
+            f"QTreeWidget {{ background-color: {base};"
+            f" alternate-background-color: {alternate}; color: {text}; }}"
+            f"QTreeWidget::item {{ padding-left: {padding}px;"
+            f" padding-right: {padding}px; color: {text}; }}"
+        )
 
     def _build_column_header(self) -> QWidget:
         """Legacy method — column header is now built into the QTreeWidget.

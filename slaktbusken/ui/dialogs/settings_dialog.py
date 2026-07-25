@@ -12,6 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Optional
 
+from PySide6.QtCore import Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -45,6 +46,10 @@ if TYPE_CHECKING:
 
 class SettingsDialog(QDialog):
     """Settings dialog with Program and Diagram tabs."""
+
+    # Emitted live (before OK/Cancel) when the theme selection changes, so the
+    # application can preview the theme instantly.
+    theme_changed = Signal(str)
 
     def __init__(
         self,
@@ -282,6 +287,12 @@ class SettingsDialog(QDialog):
         theme_index = self._theme_combo.findData(current_theme)
         if theme_index >= 0:
             self._theme_combo.setCurrentIndex(theme_index)
+
+        # Emit live theme changes for instant preview (connected after the
+        # initial selection is set so no signal fires during construction).
+        self._theme_combo.currentIndexChanged.connect(
+            lambda _index: self.theme_changed.emit(self.theme)
+        )
 
         theme_vbox.addWidget(self._theme_combo)
         layout.addWidget(theme_group)

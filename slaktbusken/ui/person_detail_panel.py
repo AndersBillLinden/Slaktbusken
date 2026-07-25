@@ -219,7 +219,9 @@ class PersonDetailPanel(QWidget):
 
         # Title
         self._title_label = QLabel("Detaljerad vy")
-        self._title_label.setStyleSheet("font-weight: bold; font-size: 14px;")
+        self._title_label.setStyleSheet(
+            "font-weight: bold; font-size: 14px; color: palette(window-text);"
+        )
         layout.addWidget(self._title_label)
 
         # Scrollable content area
@@ -235,7 +237,9 @@ class PersonDetailPanel(QWidget):
 
         # Placeholder when no person is selected
         self._placeholder = QLabel("Välj en person för att visa detaljer")
-        self._placeholder.setStyleSheet("color: gray; font-style: italic;")
+        self._placeholder.setStyleSheet(
+            "color: palette(placeholder-text); font-style: italic;"
+        )
         self._placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._content_layout.addWidget(self._placeholder)
 
@@ -321,7 +325,7 @@ class PersonDetailPanel(QWidget):
         if events:
             events_header = QLabel("<b>Händelser</b>")
             events_header.setTextFormat(Qt.TextFormat.RichText)
-            events_header.setStyleSheet("margin-top: 12px;")
+            events_header.setStyleSheet("margin-top: 12px; color: palette(window-text);")
             self._content_layout.addWidget(events_header)
 
             # Sort events by date
@@ -334,7 +338,7 @@ class PersonDetailPanel(QWidget):
         # --- Family section ---
         fam_header = QLabel("<b>Familjer</b>")
         fam_header.setTextFormat(Qt.TextFormat.RichText)
-        fam_header.setStyleSheet("margin-top: 12px;")
+        fam_header.setStyleSheet("margin-top: 12px; color: palette(window-text);")
         self._content_layout.addWidget(fam_header)
 
         # Föräldrar och syskon
@@ -342,13 +346,13 @@ class PersonDetailPanel(QWidget):
         if parents_siblings:
             ps_header = QLabel("<i>Föräldrar och syskon</i>")
             ps_header.setTextFormat(Qt.TextFormat.RichText)
-            ps_header.setStyleSheet("margin-left: 8px; margin-top: 4px;")
+            ps_header.setStyleSheet("margin-left: 8px; margin-top: 4px; color: palette(window-text);")
             self._content_layout.addWidget(ps_header)
 
             for entry in parents_siblings:
                 entry_widget = QLabel(f"  {entry}")
                 entry_widget.setWordWrap(True)
-                entry_widget.setStyleSheet("margin-left: 8px; margin-top: 2px;")
+                entry_widget.setStyleSheet("margin-left: 8px; margin-top: 2px; color: palette(window-text);")
                 self._content_layout.addWidget(entry_widget)
 
         # Partner/barn familjer. Families with the same partners (for example
@@ -371,7 +375,7 @@ class PersonDetailPanel(QWidget):
         if person.notes and person.notes.strip():
             notes_header = QLabel("<b>Anteckningar</b>")
             notes_header.setTextFormat(Qt.TextFormat.RichText)
-            notes_header.setStyleSheet("margin-top: 12px;")
+            notes_header.setStyleSheet("margin-top: 12px; color: palette(window-text);")
             self._content_layout.addWidget(notes_header)
 
             notes_widget = QLabel(person.notes)
@@ -384,7 +388,7 @@ class PersonDetailPanel(QWidget):
         if dna_profiles:
             dna_header = QLabel("<b>DNA</b>")
             dna_header.setTextFormat(Qt.TextFormat.RichText)
-            dna_header.setStyleSheet("margin-top: 12px;")
+            dna_header.setStyleSheet("margin-top: 12px; color: palette(window-text);")
             self._content_layout.addWidget(dna_header)
 
             for profile in dna_profiles:
@@ -396,12 +400,12 @@ class PersonDetailPanel(QWidget):
         if clusters:
             cluster_header = QLabel("<b>Kluster</b>")
             cluster_header.setTextFormat(Qt.TextFormat.RichText)
-            cluster_header.setStyleSheet("margin-top: 12px;")
+            cluster_header.setStyleSheet("margin-top: 12px; color: palette(window-text);")
             self._content_layout.addWidget(cluster_header)
 
             for cluster in clusters:
                 cluster_widget = QLabel(f"  • {cluster.name}")
-                cluster_widget.setStyleSheet("margin-left: 8px; margin-top: 2px;")
+                cluster_widget.setStyleSheet("margin-left: 8px; margin-top: 2px; color: palette(window-text);")
                 self._content_layout.addWidget(cluster_widget)
 
         # --- Forskningsärenden section ---
@@ -494,7 +498,7 @@ class PersonDetailPanel(QWidget):
         label = QLabel(f"  {text}")
         label.setTextFormat(Qt.TextFormat.RichText)
         label.setWordWrap(True)
-        label.setStyleSheet("margin-left: 8px; margin-top: 2px;")
+        label.setStyleSheet("margin-left: 8px; margin-top: 2px; color: palette(window-text);")
         return label
 
     def _get_person_events(self, person_id: str) -> list:
@@ -611,7 +615,7 @@ class PersonDetailPanel(QWidget):
         label = QLabel(text)
         label.setTextFormat(Qt.TextFormat.RichText)
         label.setWordWrap(True)
-        label.setStyleSheet("margin-left: 8px; margin-top: 4px;")
+        label.setStyleSheet("margin-left: 8px; margin-top: 4px; color: palette(window-text);")
         return label
 
     @staticmethod

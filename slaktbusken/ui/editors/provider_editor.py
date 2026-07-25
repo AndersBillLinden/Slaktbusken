@@ -136,7 +136,9 @@ class ProviderEditor(EditorRegistryParticipant, QWidget):
         right_panel = QVBoxLayout()
 
         self._form_title_label = QLabel("")
-        self._form_title_label.setStyleSheet("font-weight: bold;")
+        self._form_title_label.setStyleSheet(
+            "font-weight: bold; color: palette(window-text);"
+        )
         right_panel.addWidget(self._form_title_label)
 
         right_panel.addWidget(QLabel("Namn:"))

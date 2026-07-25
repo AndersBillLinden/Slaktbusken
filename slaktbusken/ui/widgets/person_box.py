@@ -63,15 +63,19 @@ _CAUSE_OF_DEATH_MAX_LEN = 50
 _CLUSTER_ICON_SIZE = 12.0
 _CLUSTER_SEPARATOR = ", "
 
-# Colours
+# Colours — the background/text/label/border values are theme-dependent and
+# updated by set_person_box_theme(). paint() reads these module globals at draw
+# time, so swapping them and repainting is enough to retheme every box.
 _BG_COLOR = QColor(255, 255, 255)
 _BORDER_COLOR = QColor(80, 80, 80)
+_TEXT_COLOR = QColor(30, 30, 30)
+_LABEL_COLOR = QColor(100, 100, 100)
+
+# Accent colours are theme-independent (readable on light and dark canvases).
 _SELECTED_BORDER_COLOR = QColor(0, 120, 215)
 _ANCESTOR_BORDER_COLOR = QColor(0xC0, 0x39, 0x2B)
 _DESCENDANT_BORDER_COLOR = QColor(0x27, 0xAE, 0x60)
 _MAIN_PERSON_BORDER_COLOR = QColor(0xF3, 0x9C, 0x12)
-_TEXT_COLOR = QColor(30, 30, 30)
-_LABEL_COLOR = QColor(100, 100, 100)
 _MULTI_NAMES_COLOR = QColor("#2980B9")  # Blue marker for multiple names
 
 #: Candidate indicator colours (blue: confirmed, orange: possible, grey: history/rejected).
@@ -108,6 +112,26 @@ def candidate_icon(colour: str, size: int = 14) -> QPixmap:
     )
     _candidate_icon_cache[key] = result
     return result
+
+
+def set_person_box_theme(theme: str) -> None:
+    """Update the theme-dependent person-box colours.
+
+    In dark mode boxes use a dark grey fill with light text so they don't glare
+    against the dark canvas; in light mode they use the original white fill with
+    dark text. Call before repainting the diagram.
+    """
+    global _BG_COLOR, _BORDER_COLOR, _TEXT_COLOR, _LABEL_COLOR
+    if theme == "dark":
+        _BG_COLOR = QColor(0x3A, 0x3A, 0x3A)
+        _BORDER_COLOR = QColor(0x8A, 0x8A, 0x8A)
+        _TEXT_COLOR = QColor(0xE6, 0xE6, 0xE6)
+        _LABEL_COLOR = QColor(0xAA, 0xAA, 0xAA)
+    else:
+        _BG_COLOR = QColor(255, 255, 255)
+        _BORDER_COLOR = QColor(80, 80, 80)
+        _TEXT_COLOR = QColor(30, 30, 30)
+        _LABEL_COLOR = QColor(100, 100, 100)
 
 
 class PersonBoxItem(QGraphicsItem):
