@@ -52,6 +52,7 @@ from slaktbusken.model.person import Person
 from slaktbusken.services.edit_session import register_created_file_in_active_session
 from slaktbusken.model.project import ProjectData
 from slaktbusken.services.cluster_filter import get_dna_match_filtered_persons
+from slaktbusken.services.residence_query import swedish_sort_key
 from slaktbusken.services.dna_file_utils import delete_dna_file
 from slaktbusken.services.match_segment_storage import load_match_segments
 from slaktbusken.services.triangulation_format import format_triangulation_entry
@@ -1108,7 +1109,11 @@ class DnaEditor(EditorRegistryParticipant, QWidget):
                 ResearchMarkerDelegate(self._cluster_list_widget)
             )
         research_index = ResearchIndex(self._project_data)
-        for cluster in self._project_data.dna_clusters:
+        # Alphabetical (Swedish) order, whatever the order in the project file.
+        for cluster in sorted(
+            self._project_data.dna_clusters,
+            key=lambda c: (swedish_sort_key(c.name or c.id), c.id),
+        ):
             display = cluster.name or cluster.id
             item = QListWidgetItem(display)
             item.setData(Qt.ItemDataRole.UserRole, cluster.id)
@@ -2326,14 +2331,11 @@ class DnaEditor(EditorRegistryParticipant, QWidget):
             DnaTriangulationDialog,
         )
 
-        # Use an empty person_id — the dialog will allow selecting profiles
-        person_id = ""
-        if self._project_data.persons:
-            person_id = self._project_data.persons[0].id
-
+        # No active person here: an empty person_id makes the dialog list every
+        # profile of the chosen company instead of the matches of one person.
         dialog = DnaTriangulationDialog(
             project_data=self._project_data,
-            person_id=person_id,
+            person_id="",
             existing_triangulation=None,
             parent=self,
         )

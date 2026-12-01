@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from slaktbusken.services.residence_query import swedish_sort_key
 from slaktbusken.ui.icons.icon_registry import icon_registry
 from slaktbusken.ui.widgets.research_indicator import (
     indicator_color,
@@ -55,8 +56,12 @@ _MULTIPLE_NAMES_ICON_SIZE = 14.0
 
 # Limits
 _MAX_DNA_LOGOS = 5
+#: Clusters named on the card; the rest are counted as "+N fler" and listed
+#: in the tooltip.
 _MAX_CLUSTERS = 5
 _CAUSE_OF_DEATH_MAX_LEN = 50
+_CLUSTER_ICON_SIZE = 12.0
+_CLUSTER_SEPARATOR = ", "
 
 # Colours
 _BG_COLOR = QColor(255, 255, 255)
@@ -673,85 +678,146 @@ class PersonBoxItem(QGraphicsItem):
                 )
         painter.restore()
 
+    def _sorted_clusters(self) -> list[dict]:
+        """The person's clusters in Swedish alphabetical order, or [] when hidden."""
+        if not self._config.clusters:
+            return []
+        clusters: list[dict] | None = self._display_data.get("clusters")
+        if not clusters:
+            return []
+        return sorted(clusters, key=lambda c: swedish_sort_key(c.get("name", "") or ""))
+
+    @staticmethod
+    def _cluster_color(cluster: dict) -> QColor:
+        color_str: str | None = cluster.get("color")
+        if color_str:
+            color = QColor(color_str)
+            if color.isValid():
+                return color
+        return _LABEL_COLOR
+
+    def _cluster_text_x(self) -> float:
+        """Left edge of the cluster names: after the photo offset and the icon."""
+        return _PADDING + self._get_photo_text_offset() + _CLUSTER_ICON_SIZE + _EVENT_ICON_GAP
+
+    def _cluster_layout(self) -> list[list[tuple[float, str, QColor]]]:
+        """The cluster names laid out as comma-separated text in rows.
+
+        Returns one list per row of ``(x offset, text, colour)`` pieces, the x
+        offset measured from :meth:`_cluster_text_x`. At most ``_MAX_CLUSTERS``
+        names are shown, each in its own colour; the separators are in the label
+        colour; a name too long for a row is elided. When there are more
+        clusters, ``+N fler`` closes the text. Names wrap to a new row when the
+        next one does not fit, the comma staying at the end of the row before.
+        """
+        clusters = self._sorted_clusters()
+        if not clusters:
+            return []
+
+        fm = QFontMetrics(QFont("Segoe UI", 9))
+        available = _BOX_WIDTH - self._cluster_text_x() - _PADDING
+        comma_w = fm.horizontalAdvance(",")
+        separator_w = fm.horizontalAdvance(_CLUSTER_SEPARATOR)
+        space_w = fm.horizontalAdvance(" ")
+
+        visible = clusters[:_MAX_CLUSTERS]
+        tokens: list[tuple[str, QColor]] = []
+        for cluster in visible:
+            name = cluster.get("name", "") or ""
+            elided = fm.elidedText(
+                name, Qt.TextElideMode.ElideRight, int(max(available - comma_w, 1))
+            )
+            tokens.append((elided, self._cluster_color(cluster)))
+        overflow = len(clusters) - len(visible)
+
+        rows: list[list[tuple[float, str, QColor]]] = [[]]
+        x = 0.0
+        for index, (text, color) in enumerate(tokens):
+            width = fm.horizontalAdvance(text)
+            if index > 0:
+                # A name that is followed by another needs room for its comma
+                # too, in case the next one wraps and leaves the comma here.
+                trailing = comma_w if index < len(tokens) - 1 else 0
+                if x + separator_w + width + trailing <= available:
+                    rows[-1].append((x, _CLUSTER_SEPARATOR, _LABEL_COLOR))
+                    x += separator_w
+                else:
+                    rows[-1].append((x, ",", _LABEL_COLOR))
+                    rows.append([])
+                    x = 0.0
+            rows[-1].append((x, text, color))
+            x += width
+
+        if overflow > 0:
+            text = f"+{overflow} fler"
+            width = fm.horizontalAdvance(text)
+            if x + space_w + width <= available:
+                rows[-1].append((x + space_w, text, _LABEL_COLOR))
+            else:
+                rows.append([(0.0, text, _LABEL_COLOR)])
+        return rows
+
+    def _cluster_area(self) -> Optional[QRectF]:
+        """The rectangle the cluster rows occupy (icon included), or None."""
+        rows = self._cluster_layout()
+        if not rows:
+            return None
+        top = _PADDING + self._cluster_line_start * _LINE_HEIGHT
+        left = _PADDING + self._get_photo_text_offset()
+        return QRectF(left, top, _BOX_WIDTH - left - _PADDING, len(rows) * _LINE_HEIGHT)
+
+    def cluster_tooltip_text(self) -> str:
+        """Tooltip for the cluster rows: every cluster, one per line."""
+        clusters = self._sorted_clusters()
+        if not clusters:
+            return ""
+        names = [c.get("name", "") or "" for c in clusters]
+        return f"Kluster ({len(names)}):\n" + "\n".join(names)
+
     def _paint_cluster_lines(self, painter: QPainter) -> None:
-        """Paint DNA cluster names after the standard text lines.
+        """Paint the cluster icon and the comma-separated cluster names.
 
-        Renders cluster names in alphabetical order, each in its assigned
-        color (or default label color when None). Shows a maximum of 5
-        cluster entries; if more exist, appends a "+N more" overflow
-        indicator (Req 7.1, 7.2, 7.3, 7.4, 7.5, 7.6).
-
-        Does nothing when the clusters config toggle is disabled or when
-        the person belongs to no clusters.
+        Draws a cluster icon in front of the first row, then the rows from
+        :meth:`_cluster_layout`: each name in its cluster colour (or the label
+        colour when it has none), the separators and ``+N fler`` in the label
+        colour. Does nothing when the clusters toggle is off or the person
+        belongs to no cluster.
 
         Args:
             painter: The QPainter to draw with.
         """
-        if not self._config.clusters:
+        rows = self._cluster_layout()
+        if not rows:
             return
 
-        clusters: list[dict] | None = self._display_data.get("clusters")
-        if not clusters:
-            return
+        top = _PADDING + self._cluster_line_start * _LINE_HEIGHT
+        icon_left = _PADDING + self._get_photo_text_offset()
+        icon = icon_registry.get_cluster_icon(int(_CLUSTER_ICON_SIZE))
+        if not icon.isNull():
+            icon_rect = QRectF(
+                icon_left,
+                top + (_LINE_HEIGHT - _CLUSTER_ICON_SIZE) / 2,
+                _CLUSTER_ICON_SIZE,
+                _CLUSTER_ICON_SIZE,
+            )
+            painter.drawPixmap(icon_rect.toRect(), icon)
 
-        # Sort alphabetically by name
-        sorted_clusters = sorted(clusters, key=lambda c: c.get("name", ""))
-
-        # Determine visible entries and overflow
-        total = len(sorted_clusters)
-        visible = sorted_clusters[:_MAX_CLUSTERS]
-        overflow_count = total - _MAX_CLUSTERS if total > _MAX_CLUSTERS else 0
-
-        # Compute y start position: after standard lines
-        # Standard lines are stored in self._lines (before cluster placeholders were added)
-        # Cluster placeholder lines start at index self._cluster_line_start
-        y_start = _PADDING + self._cluster_line_start * _LINE_HEIGHT + _LINE_HEIGHT * 0.8
-
-        photo_offset = self._get_photo_text_offset()
         font = QFont("Segoe UI", 9)
         painter.setFont(font)
-
-        y = y_start
-        text_x = _PADDING + photo_offset
-        available_width = _BOX_WIDTH - text_x - _PADDING
-        fm = QFontMetrics(font)
-
-        for cluster in visible:
-            color_str: str | None = cluster.get("color")
-            if color_str:
-                text_color = QColor(color_str)
-                if not text_color.isValid():
-                    text_color = _LABEL_COLOR
-            else:
-                text_color = _LABEL_COLOR
-
-            painter.setPen(QPen(text_color))
-            name = cluster.get("name", "")
-            elided = fm.elidedText(
-                name,
-                Qt.TextElideMode.ElideRight,
-                int(available_width),
-            )
-            painter.drawText(
-                QRectF(text_x, y - _LINE_HEIGHT * 0.8, available_width, _LINE_HEIGHT),
-                Qt.AlignmentFlag.AlignLeft,
-                elided,
-            )
-            y += _LINE_HEIGHT
-
-        # Overflow indicator
-        if overflow_count > 0:
-            painter.setPen(QPen(_LABEL_COLOR))
-            overflow_text = f"+{overflow_count} more"
-            painter.drawText(
-                QRectF(text_x, y - _LINE_HEIGHT * 0.8, available_width, _LINE_HEIGHT),
-                Qt.AlignmentFlag.AlignLeft,
-                overflow_text,
-            )
+        text_x = self._cluster_text_x()
+        available = _BOX_WIDTH - text_x - _PADDING
+        for row_index, row in enumerate(rows):
+            row_top = top + row_index * _LINE_HEIGHT
+            for x, text, color in row:
+                painter.setPen(QPen(color))
+                painter.drawText(
+                    QRectF(text_x + x, row_top, available - x, _LINE_HEIGHT),
+                    Qt.AlignmentFlag.AlignLeft,
+                    text,
+                )
 
         # Restore text color
         painter.setPen(QPen(_TEXT_COLOR))
-
     def mousePressEvent(self, event: QGraphicsSceneMouseEvent) -> None:
         """Handle mouse press for selection.
 
@@ -830,6 +896,10 @@ class PersonBoxItem(QGraphicsItem):
                     screen_pos = event.screenPos()
                     QToolTip.showText(screen_pos, tooltip)
                     return
+        cluster_area = self._cluster_area()
+        if cluster_area is not None and cluster_area.contains(event.pos()):
+            QToolTip.showText(event.screenPos(), self.cluster_tooltip_text())
+            return
         QToolTip.hideText()
         super().hoverMoveEvent(event)
 
@@ -955,17 +1025,8 @@ class PersonBoxItem(QGraphicsItem):
         # Track where cluster lines start for painting (Req 7.1–7.6)
         self._cluster_line_start = len(self._lines)
 
-        if self._config.clusters:
-            clusters: list[dict] | None = self._display_data.get("clusters")
-            if clusters:
-                sorted_clusters = sorted(clusters, key=lambda c: c.get("name", ""))
-                total = len(sorted_clusters)
-                visible_count = min(total, _MAX_CLUSTERS)
-                # Add placeholder lines so box height accounts for cluster entries
-                for i in range(visible_count):
-                    self._lines.append("")  # placeholder, painted by _paint_cluster_lines
-                    self._line_event_types.append(None)
-                # Add overflow indicator line if needed
-                if total > _MAX_CLUSTERS:
-                    self._lines.append("")  # placeholder for "+N more"
-                    self._line_event_types.append(None)
+        # One placeholder line per row of the cluster layout, so the box height
+        # accounts for them; the rows are painted by _paint_cluster_lines.
+        for _row in self._cluster_layout():
+            self._lines.append("")
+            self._line_event_types.append(None)

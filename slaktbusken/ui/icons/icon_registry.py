@@ -183,6 +183,54 @@ class IconRegistry:
         self._pixmap_cache[cache_key] = result
         return result
 
+    def get_cluster_icon(self, size: int = 12) -> QPixmap:
+        """Return a QPixmap of three linked dots, the sign for DNA clusters.
+
+        Drawn in code with the same colour as the other small icons (#2c3e50)
+        and cached per size.
+        """
+        cache_key = f"cluster_icon@{size}"
+        cached = self._pixmap_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+        from PySide6.QtCore import QPointF, QRectF
+        from PySide6.QtGui import QColor, QPainter, QPen
+
+        scale = 4
+        big = size * scale
+        pixmap = QPixmap(big, big)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        colour = QColor("#2c3e50")
+        dots = [
+            QPointF(big * 0.50, big * 0.22),
+            QPointF(big * 0.20, big * 0.76),
+            QPointF(big * 0.80, big * 0.76),
+        ]
+        pen = QPen(colour)
+        pen.setWidthF(big * 0.08)
+        painter.setPen(pen)
+        for i, a in enumerate(dots):
+            for b in dots[i + 1:]:
+                painter.drawLine(a, b)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(colour)
+        r = big * 0.16
+        for dot in dots:
+            painter.drawEllipse(QRectF(dot.x() - r, dot.y() - r, 2 * r, 2 * r))
+        painter.end()
+
+        result = pixmap.scaled(
+            size,
+            size,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        self._pixmap_cache[cache_key] = result
+        return result
+
     def get_dna_company_logo(self, media_id: str, media_loader) -> QPixmap | None:
         """Return a 16×16 QPixmap for a DNA company logo.
 

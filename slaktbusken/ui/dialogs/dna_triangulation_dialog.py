@@ -45,6 +45,7 @@ from slaktbusken.services.dna_match_csv_parser import (
     parse_match_csv_grouped,
 )
 from slaktbusken.services.match_segment_storage import save_match_segments
+from slaktbusken.services.triangulation_overlap import compute_triangulation_totals
 
 
 def has_dna_match(
@@ -70,6 +71,29 @@ def has_dna_match(
         ):
             return True
     return False
+
+
+def get_matching_person_ids(person_id: str, project_data: ProjectData) -> set[str]:
+    """Ids of the persons that have a DNA match with *person_id* (either direction).
+
+    The person itself is not included. Same relation as :func:`has_dna_match`,
+    computed in one pass over the matches.
+    """
+    person_of_profile = {p.id: p.person_id for p in project_data.dna_profiles}
+    own_profiles = {
+        p.id for p in project_data.dna_profiles if p.person_id == person_id
+    }
+    matching: set[str] = set()
+    for match in project_data.dna_matches:
+        if match.profile1_id in own_profiles:
+            other = person_of_profile.get(match.profile2_id)
+        elif match.profile2_id in own_profiles:
+            other = person_of_profile.get(match.profile1_id)
+        else:
+            continue
+        if other and other != person_id:
+            matching.add(other)
+    return matching
 
 
 def get_eligible_triangulation_persons(
@@ -167,9 +191,15 @@ class DnaTriangulationDialog(QDialog):
     Works like the DNA match dialog: select company, pick profiles (min 3),
     and enter shared cM, segment count, largest segment cM.
 
+    When a new triangulation is added from a person, that person's profiles
+    are selected from the start and the list holds only the profiles of
+    persons who have a DNA match with that person. Without a person (an empty
+    ``person_id``) and when editing, the list holds every profile of the
+    company.
+
     Args:
         project_data: The ProjectData containing all entities.
-        person_id: The ID of the active person.
+        person_id: The ID of the active person, or "" for none.
         existing_triangulation: Optional existing DnaTriangulation to edit.
         parent: Optional parent widget.
     """
@@ -269,6 +299,15 @@ class DnaTriangulationDialog(QDialog):
         self._setup_paste_section(layout)
 
         # Profile selection section
+        # The person the triangulation is added from: always part of it, so
+        # shown above the list instead of in it, where it could be deselected.
+        self._label_fixed = QLabel("")
+        self._label_fixed.setTextFormat(Qt.TextFormat.PlainText)
+        self._label_fixed.setWordWrap(True)
+        self._label_fixed.setStyleSheet("font-weight: bold;")
+        self._label_fixed.setVisible(False)
+        layout.addWidget(self._label_fixed)
+
         self._label_profiles = QLabel("Välj profiler (minst 3):")
         layout.addWidget(self._label_profiles)
 
@@ -314,6 +353,38 @@ class DnaTriangulationDialog(QDialog):
         self._combo_company.addItem("— Välj företag —", "")
         for company in self._project_data.dna_companies:
             self._combo_company.addItem(company.name, company.id)
+
+        # Adding from a person: when the person has profiles in exactly one
+        # company, that company is the only sensible choice.
+        if self._is_added_from_person():
+            company_ids = {
+                p.company_id
+                for p in self._project_data.dna_profiles
+                if p.person_id == self._person_id
+            }
+            if len(company_ids) == 1:
+                index = self._combo_company.findData(next(iter(company_ids)))
+                if index != -1:
+                    self._combo_company.setCurrentIndex(index)
+
+    def _is_added_from_person(self) -> bool:
+        """True when a new triangulation is added from a known person."""
+        return self._existing_triangulation is None and bool(self._person_id)
+
+    def _fixed_profiles(self) -> list[DnaProfile]:
+        """The profiles that are always part of the triangulation.
+
+        When it is added from a person: that person's profiles in the chosen
+        company. They are shown above the list and cannot be deselected.
+        Otherwise none.
+        """
+        company_id = self._combo_company.currentData()
+        if not self._is_added_from_person() or not company_id:
+            return []
+        return [
+            p for p in self._project_data.dna_profiles
+            if p.person_id == self._person_id and p.company_id == company_id
+        ]
 
     # ------------------------------------------------------------------
     # Edit mode
@@ -366,6 +437,8 @@ class DnaTriangulationDialog(QDialog):
     def _refresh_profile_list(self) -> None:
         """Refresh the profile selection list based on selected company."""
         self._list_profiles.clear()
+        self._label_fixed.setVisible(False)
+        self._label_profiles.setText("Välj profiler (minst 3):")
 
         company_id = self._combo_company.currentData()
         if not company_id:
@@ -381,10 +454,35 @@ class DnaTriangulationDialog(QDialog):
             if p.company_id == company_id
         ]
 
-        if len(profiles) < 3:
-            self._label_info.setText(
-                "Minst 3 profiler i samma företag krävs för triangulering."
-            )
+        # Added from a person: that person is marked above the list and always
+        # included; the list holds only the persons who match them.
+        from_person = self._is_added_from_person()
+        fixed = self._fixed_profiles()
+        if from_person:
+            matching = get_matching_person_ids(self._person_id, self._project_data)
+            profiles = [p for p in profiles if p.person_id in matching]
+            self._label_profiles.setText("Välj fler profiler (minst 3 totalt):")
+            if fixed:
+                lines = [_profile_display_label(p, self._project_data) for p in fixed]
+                self._label_fixed.setText(
+                    "Triangulering för (ingår alltid):\n" + "\n".join(lines)
+                )
+            else:
+                self._label_fixed.setText(
+                    "Personen har ingen profil hos det här företaget."
+                )
+            self._label_fixed.setVisible(True)
+
+        if len(profiles) + len(fixed) < 3:
+            if from_person:
+                self._label_info.setText(
+                    "Minst 3 profiler i samma företag krävs för triangulering. "
+                    "Bara profiler som matchar personen visas."
+                )
+            else:
+                self._label_info.setText(
+                    "Minst 3 profiler i samma företag krävs för triangulering."
+                )
             self._label_info.setVisible(True)
         else:
             self._label_info.setVisible(False)
@@ -396,8 +494,12 @@ class DnaTriangulationDialog(QDialog):
             self._list_profiles.addItem(item)
 
     def _get_selected_profile_ids(self) -> list[str]:
-        """Return IDs of currently selected profiles in the list."""
-        selected_ids: list[str] = []
+        """Return the IDs of the profiles in the triangulation.
+
+        The profiles that are always part of it (the person it is added from)
+        come first, followed by the ones selected in the list.
+        """
+        selected_ids: list[str] = [p.id for p in self._fixed_profiles()]
         for i in range(self._list_profiles.count()):
             item = self._list_profiles.item(i)
             if item and item.isSelected():
@@ -426,6 +528,16 @@ class DnaTriangulationDialog(QDialog):
         self._btn_parse = QPushButton("Tolka data")
         self._btn_parse.clicked.connect(self._on_parse_paste)
         btn_layout.addWidget(self._btn_parse)
+
+        # Active only while there is parsed data to take the figures from.
+        self._btn_fill_cm = QPushButton("Fyll i cM")
+        self._btn_fill_cm.setToolTip(
+            "Fyller i Delad cM, Antal segment och Största segment cM från den "
+            "tolkade datan: det område som alla personerna delar."
+        )
+        self._btn_fill_cm.setEnabled(False)
+        self._btn_fill_cm.clicked.connect(self._on_fill_cm)
+        btn_layout.addWidget(self._btn_fill_cm)
         btn_layout.addStretch()
         parent_layout.addLayout(btn_layout)
 
@@ -474,6 +586,7 @@ class DnaTriangulationDialog(QDialog):
         self._segment_table.setVisible(False)
         self._label_total_cm.setVisible(False)
         self._parsed_result = None
+        self._btn_fill_cm.setEnabled(False)
 
     def _clear_parse_preview(self) -> None:
         """Clear the parse preview area."""
@@ -481,6 +594,40 @@ class DnaTriangulationDialog(QDialog):
         self._segment_table.setVisible(False)
         self._label_total_cm.setVisible(False)
         self._parsed_result = None
+        self._btn_fill_cm.setEnabled(False)
+
+    def _on_fill_cm(self) -> None:
+        """Fill in Delad cM, Antal segment and Största segment cM from the parsed data.
+
+        The figures describe the part of the genome that every pasted person
+        shares (see :mod:`slaktbusken.services.triangulation_overlap`). When
+        the persons share nothing the fields are left as they are.
+        """
+        if self._parsed_result is None:
+            return
+
+        totals = compute_triangulation_totals(self._parsed_result.segments_by_person)
+        if not totals.regions:
+            self._label_parse_status.setText(
+                "Personerna delar inget gemensamt område, så ingenting fylldes i. "
+                "Kontrollera att alla personers segment ligger på samma ställe."
+            )
+            self._label_parse_status.setStyleSheet("color: #b36b00;")
+            self._label_parse_status.setVisible(True)
+            return
+
+        self._spin_shared_cm.setValue(totals.shared_cm)
+        self._spin_segment_count.setValue(totals.segment_count)
+        self._spin_largest_segment.setValue(totals.largest_segment_cm)
+        self._label_parse_status.setText(
+            f"Fyllde i från området som {totals.person_count} "
+            f"{'person' if totals.person_count == 1 else 'personer'} delar: "
+            f"{totals.shared_cm:.2f} cM i {totals.segment_count} segment, största "
+            f"{totals.largest_segment_cm:.2f} cM. cM är uppskattat från segmentens "
+            "positioner."
+        )
+        self._label_parse_status.setStyleSheet("color: green;")
+        self._label_parse_status.setVisible(True)
 
     def _show_parse_preview(self, result: GroupedMatchCsvParseResult) -> None:
         """Display parsed segment preview table and total cM."""
@@ -523,6 +670,7 @@ class DnaTriangulationDialog(QDialog):
         )
         self._label_parse_status.setStyleSheet("color: green;")
         self._label_parse_status.setVisible(True)
+        self._btn_fill_cm.setEnabled(True)
 
     # ------------------------------------------------------------------
     # Validation

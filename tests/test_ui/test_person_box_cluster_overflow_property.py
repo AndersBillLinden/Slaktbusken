@@ -48,7 +48,7 @@ class TestClusterOverflowIndicatorProperty:
         """Property 14: Cluster overflow indicator.
 
         When a person belongs to more than 5 clusters, exactly 5 cluster
-        names are rendered plus an overflow indicator "+{N-5} more".
+        names are rendered plus an overflow indicator "+{N-5} fler".
 
         Feature: enhanced-name-cards, Property 14: Cluster overflow indicator
         **Validates: Requirements 7.6**
@@ -88,7 +88,7 @@ class TestClusterOverflowIndicatorProperty:
 
         # Find the overflow indicator
         overflow_count = num_clusters - 5
-        overflow_text = f"+{overflow_count} more"
+        overflow_text = f"+{overflow_count} fler"
         assert overflow_text in all_texts, (
             f"With {num_clusters} clusters: expected overflow indicator "
             f"'{overflow_text}' in rendered texts, got: {all_texts}"

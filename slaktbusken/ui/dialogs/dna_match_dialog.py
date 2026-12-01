@@ -11,7 +11,6 @@ from typing import Optional
 from uuid import uuid4
 
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
@@ -37,10 +36,32 @@ from slaktbusken.services.dna_match_csv_parser import (
     parse_match_csv,
 )
 from slaktbusken.services.match_segment_storage import save_match_segments
+from slaktbusken.services.residence_query import swedish_sort_key
+from slaktbusken.ui.widgets.search_combo_box import SearchComboBox
+
+
+def _profile_person_name(profile: DnaProfile, project_data: ProjectData) -> str:
+    """The name of the person who owns *profile* as 'given surname', or ''.
+
+    The call-name marker ``*`` is left out so that what the user types matches
+    what is displayed.
+    """
+    for person in project_data.persons:
+        if person.id == profile.person_id:
+            if not person.names:
+                return ""
+            name = person.names[0]
+            parts = [name.given.replace("*", "").strip(), name.surname.strip()]
+            return " ".join(part for part in parts if part)
+    return ""
 
 
 def _profile_display_label(profile: DnaProfile, project_data: ProjectData) -> str:
-    """Build a human-readable label for a DNA profile dropdown entry."""
+    """Build a human-readable label for a DNA profile dropdown entry.
+
+    The label holds the person's name and the kit name, so that a search on
+    either finds the profile.
+    """
     company_name = ""
     for company in project_data.dna_companies:
         if company.id == profile.company_id:
@@ -48,10 +69,26 @@ def _profile_display_label(profile: DnaProfile, project_data: ProjectData) -> st
             break
 
     if profile.kit_name:
-        return f"{profile.kit_name} ({company_name}, {profile.test_type})"
-    if profile.kit_id:
-        return f"{profile.kit_id} ({company_name}, {profile.test_type})"
-    return f"({company_name}, {profile.test_type})"
+        label = f"{profile.kit_name} ({company_name}, {profile.test_type})"
+    elif profile.kit_id:
+        label = f"{profile.kit_id} ({company_name}, {profile.test_type})"
+    else:
+        label = f"({company_name}, {profile.test_type})"
+
+    person_name = _profile_person_name(profile, project_data)
+    return f"{person_name} — {label}" if person_name else label
+
+
+def _labelled_profiles(
+    profiles: list[DnaProfile], project_data: ProjectData
+) -> list[tuple[str, DnaProfile]]:
+    """(label, profile) pairs in Swedish alphabetical order of the label."""
+    labelled = [
+        (_profile_display_label(profile, project_data), profile)
+        for profile in profiles
+    ]
+    labelled.sort(key=lambda pair: (swedish_sort_key(pair[0]), pair[1].id))
+    return labelled
 
 
 class DnaMatchDialog(QDialog):
@@ -125,10 +162,12 @@ class DnaMatchDialog(QDialog):
         # Form layout for fields
         form = QFormLayout()
 
-        self._combo_profile1 = QComboBox()
+        # Searchable: typing narrows the list to profiles whose person name or
+        # kit name contains the text.
+        self._combo_profile1 = SearchComboBox()
         form.addRow("Profil 1:", self._combo_profile1)
 
-        self._combo_profile2 = QComboBox()
+        self._combo_profile2 = SearchComboBox()
         form.addRow("Profil 2:", self._combo_profile2)
 
         self._spin_shared_cm = QDoubleSpinBox()
@@ -258,8 +297,7 @@ class DnaMatchDialog(QDialog):
         ]
 
         self._combo_profile1.addItem("— Välj profil —", "")
-        for profile in person_profiles:
-            label = _profile_display_label(profile, self._project_data)
+        for label, profile in _labelled_profiles(person_profiles, self._project_data):
             self._combo_profile1.addItem(label, profile.id)
 
         # Profile 2: initially disabled with placeholder only
@@ -393,8 +431,7 @@ class DnaMatchDialog(QDialog):
             if p.company_id == profile1_company_id and p.id != profile1_id
         ]
 
-        for profile in matching_profiles:
-            label = _profile_display_label(profile, self._project_data)
+        for label, profile in _labelled_profiles(matching_profiles, self._project_data):
             self._combo_profile2.addItem(label, profile.id)
 
         if not matching_profiles:

@@ -875,7 +875,8 @@ def _build_display_data(
     for cluster in lookup_person_clusters(project_data, person.id):
         person_clusters.append({"name": cluster.name, "color": cluster.color})
     person_clusters.sort(key=lambda c: c["name"])
-    data["clusters"] = person_clusters[:5]
+    # Every cluster: the card names five and lists all of them in a tooltip.
+    data["clusters"] = person_clusters
 
     # Calculate age text
     data["age_text"] = None

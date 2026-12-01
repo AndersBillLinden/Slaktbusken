@@ -44,6 +44,7 @@ from slaktbusken.model.name_parser import validate_given_name_markers
 from slaktbusken.model.person import Name, Person
 from slaktbusken.model.project import ProjectData
 from slaktbusken.services.foster_sync import sync_parentage_links
+from slaktbusken.services.residence_query import swedish_sort_key
 from slaktbusken.services.parent_service import (
     ParentInfo,
     ParentService,
@@ -2573,7 +2574,10 @@ class PersonEditor(EditorRegistryParticipant, QWidget):
         # Build a lookup for company names
         company_map = {c.id: c.name for c in self._project_data.dna_companies}
 
-        for cluster in self._project_data.dna_clusters:
+        for cluster in sorted(
+            self._project_data.dna_clusters,
+            key=lambda c: (swedish_sort_key(c.name or c.id), c.id),
+        ):
             if self._person.id in cluster.person_ids:
                 cluster_name = cluster.name or cluster.id
                 # Get associated company name(s)
@@ -2689,7 +2693,10 @@ class PersonEditor(EditorRegistryParticipant, QWidget):
 
         company_map = {c.id: c.name for c in self._project_data.dna_companies}
 
-        for cluster in available_clusters:
+        for cluster in sorted(
+            available_clusters,
+            key=lambda c: (swedish_sort_key(c.name or c.id), c.id),
+        ):
             cluster_name = cluster.name or cluster.id
             company_names = [
                 company_map[cid]

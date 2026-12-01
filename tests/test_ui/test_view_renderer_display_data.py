@@ -202,8 +202,11 @@ class TestDisplayDataClusters:
         assert result["clusters"][0] == {"name": "Andersson", "color": "#00FF00"}
         assert result["clusters"][1] == {"name": "Zetterström", "color": "#FF0000"}
 
-    def test_display_data_clusters_capped_at_5(self) -> None:
-        """Person in 7 clusters → clusters has length 5."""
+    def test_display_data_holds_every_cluster(self) -> None:
+        """Person in 7 clusters → all 7 are passed on.
+
+        The card names five and shows "+2 fler", with all seven in its tooltip.
+        """
         person = _make_person()
         clusters = [
             DnaCluster(id=f"cl{i}", name=f"Cluster {i:02d}", person_ids=["p1"])
@@ -213,7 +216,7 @@ class TestDisplayDataClusters:
 
         result = family_build_display_data(person, project_data)
 
-        assert len(result["clusters"]) == 5
+        assert len(result["clusters"]) == 7
 
     def test_display_data_clusters_empty_when_not_member(self) -> None:
         """Person not in any cluster → clusters is []."""

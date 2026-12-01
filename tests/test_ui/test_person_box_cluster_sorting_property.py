@@ -16,6 +16,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtWidgets import QApplication
 
 from slaktbusken.persistence.settings_io import PersonBoxConfig
+from slaktbusken.services.residence_query import swedish_sort_key
 from slaktbusken.ui.widgets.person_box import (
     PersonBoxItem,
     _MAX_CLUSTERS,
@@ -129,8 +130,10 @@ class TestClusterSortingAndCapProperty:
         # Strategy: the expected cluster names are the sorted visible subset.
         # We can identify cluster drawText calls by matching their text against
         # the expected sorted cluster names (or "+N more" overflow text).
+        # Swedish alphabetical order, case-insensitive (å, ä, ö after z), the
+        # same order as the cluster lists in the DNA windows.
         expected_sorted = sorted(
-            [c["name"] for c in clusters], key=lambda s: s
+            [c["name"] for c in clusters], key=swedish_sort_key
         )
         expected_visible = expected_sorted[: min(num_clusters, _MAX_CLUSTERS)]
 
@@ -140,9 +143,9 @@ class TestClusterSortingAndCapProperty:
         if num_clusters == 0:
             # No cluster text should be rendered
             # Verify none of the cluster names appear (trivially true with empty list)
-            # Just verify no "+N more" overflow indicator
+            # Just verify no "+N fler" overflow indicator
             overflow_texts = [
-                t for t in all_rendered_texts if t.startswith("+") and "more" in t
+                t for t in all_rendered_texts if t.startswith("+") and "fler" in t
             ]
             assert overflow_texts == [], (
                 f"Expected no cluster text with 0 clusters, but found overflow: {overflow_texts}"
