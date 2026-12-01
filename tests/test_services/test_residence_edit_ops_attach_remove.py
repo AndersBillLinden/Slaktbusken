@@ -90,8 +90,8 @@ class TestAttachObservationsAppendOrder:
         assert result.observations[0].observed_from == "1866"
 
 
-class TestAttachObservationsTightenCore:
-    """Core tightening: start.latest and end.earliest (Req 16.4)."""
+class TestAttachObservationsFillCore:
+    """Core fill: start.latest and end.earliest are filled only when empty (Req 16.4)."""
 
     def test_sets_start_latest_when_absent(self) -> None:
         fact = _fact(start_latest=None)
@@ -103,24 +103,50 @@ class TestAttachObservationsTightenCore:
         result = attach_observations(fact, [_obs("1866", "1870")])
         assert result.end.earliest == "1870"
 
-    def test_tightens_start_latest_to_earlier(self) -> None:
+    def test_keeps_start_latest_when_the_source_is_earlier(self) -> None:
+        """A source from before the entered start must not move it (regression)."""
         fact = _fact(start_latest="1870")
         result = attach_observations(fact, [_obs("1866", "1870")])
-        assert result.start.latest == "1866"
+        assert result.start.latest == "1870"
 
-    def test_keeps_start_latest_when_already_earlier(self) -> None:
+    def test_keeps_start_latest_when_the_source_is_later(self) -> None:
         fact = _fact(start_latest="1860")
         result = attach_observations(fact, [_obs("1866", "1870")])
         assert result.start.latest == "1860"
 
-    def test_tightens_end_earliest_to_later(self) -> None:
+    def test_keeps_end_earliest_when_the_source_is_later(self) -> None:
         fact = _fact(end_earliest="1865")
         result = attach_observations(fact, [_obs("1866", "1870")])
-        assert result.end.earliest == "1870"
+        assert result.end.earliest == "1865"
 
-    def test_keeps_end_earliest_when_already_later(self) -> None:
+    def test_keeps_end_earliest_when_the_source_is_earlier(self) -> None:
         fact = _fact(end_earliest="1880")
         result = attach_observations(fact, [_obs("1866", "1870")])
+        assert result.end.earliest == "1880"
+
+    def test_a_source_from_before_the_birth_does_not_change_an_entered_start(self) -> None:
+        """The reported case: the family moved, the new source predates the person.
+
+        The period was entered as starting 1912-09-27 (the birth). A source
+        from 1911 belongs to the family's earlier home and must not pull the
+        start before the birth.
+        """
+        fact = _fact(start_earliest="1912-09-27", start_latest="1912-09-27")
+        result = attach_observations(fact, [_obs("1911", "1911")])
+        assert result.start.earliest == "1912-09-27"
+        assert result.start.latest == "1912-09-27"
+        assert len(result.observations) == 1  # the source itself is still attached
+
+    def test_an_entered_value_is_kept_even_when_it_is_not_a_plain_year(self) -> None:
+        fact = _fact(start_latest="1870-05", end_earliest="1875-02-03")
+        result = attach_observations(fact, [_obs("1850", "1900")])
+        assert result.start.latest == "1870-05"
+        assert result.end.earliest == "1875-02-03"
+
+    def test_only_the_empty_bound_is_filled(self) -> None:
+        fact = _fact(start_latest="1870", end_earliest=None)
+        result = attach_observations(fact, [_obs("1866", "1880")])
+        assert result.start.latest == "1870"
         assert result.end.earliest == "1880"
 
     def test_multiple_new_obs_uses_min_from_max_to(self) -> None:
@@ -132,10 +158,11 @@ class TestAttachObservationsTightenCore:
 
     def test_considers_existing_observations_for_aggregate(self) -> None:
         existing = _obs("1855", "1880")
-        fact = _fact(obs=[existing], start_latest="1855", end_earliest="1880")
+        fact = _fact(obs=[existing], start_latest=None, end_earliest=None)
         new_obs = [_obs("1866", "1870")]
         result = attach_observations(fact, new_obs)
-        # Aggregate is min(1855, 1866)=1855, max(1880, 1870)=1880
+        # Empty bounds take the aggregate over existing + new:
+        # min(1855, 1866)=1855, max(1880, 1870)=1880
         assert result.start.latest == "1855"
         assert result.end.earliest == "1880"
 
@@ -337,7 +364,7 @@ class TestRemoveObservationEdgeCases:
         assert result.end.earliest == "1870"
 
     def test_whitespace_stored_bound_treated_as_absent(self) -> None:
-        """A whitespace-only stored bound is treated as absent for tightening."""
+        """A whitespace-only stored bound is treated as absent when filling."""
         obs = _obs("1866", "1870")
         fact = _fact(obs=[obs])
         fact.start.latest = "   "  # whitespace-only

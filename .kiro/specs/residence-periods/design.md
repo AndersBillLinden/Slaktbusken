@@ -9,9 +9,9 @@ sub-period. There is deliberately no household entity: "who lived at Farm X in 1
 residence facts.
 
 The workflow is **period first**. The user hand-enters the period as their own conclusion, then
-attaches ten to fifteen volumes under it one at a time. Observations may only tighten the
-*documented core* (`start.latest` earlier, `end.earliest` later) and may never touch the outer bounds
-`start.earliest` and `end.latest`.
+attaches ten to fifteen volumes under it one at a time. Observations may only fill an empty
+*documented core* (`start.latest` and `end.earliest`, set only while empty and never replacing a stored
+value) and may never touch the outer bounds `start.earliest` and `end.latest`.
 
 The feature also adds the individual event type `flytt` ("Flytt") carrying a destination in the
 existing `Event.place` and an origin in a new optional `Event.from_place`, so that a single event can
@@ -43,7 +43,7 @@ fix the end of one Boende and the start of the next.
    set, so no provenance flag is stored. Instead the rule is derived: a bound counts as
    observation-derived exactly when its stored value equals the aggregate over the pre-removal
    observation set (`min(observed_from)` for `start.latest`, `max(observed_to)` for `end.earliest`).
-   Criterion 16.4 always sets that exact value, so the derivation is sound; a hand-entered value that
+   Criterion 16.4 sets that exact value whenever it fills an empty bound, so the derivation is sound; a hand-entered value that
    happens to coincide with the aggregate is indistinguishable and is treated as derived, which is
    the harmless direction.
 
@@ -427,10 +427,10 @@ def plan_bulk_attach(request: BulkRequest, data: ProjectData) -> BulkPlan
   `None` for everything else, which is what drives the `Kunde inte läsa årtal från källan – ange
   period manuellt.` message (4.7–4.9). The Source `years` value is never overwritten (4.1) and a
   narrower Observation span produces no warning (4.10).
-- `attach_observations` appends in order (4.3) and tightens only: `start.latest` becomes
-  `min(observed_from)` when the stored value is absent or later, `end.earliest` becomes
-  `max(observed_to)` when absent or earlier; `start.earliest` and `end.latest` are never touched
-  (16.3, 16.4). Presence outside the outer bounds attaches and warns (16.9).
+- `attach_observations` appends in order (4.3) and fills only: `_fill_start_latest` sets
+  `start.latest` to `min(observed_from)` and `_fill_end_earliest` sets `end.earliest` to
+  `max(observed_to)`, each only when the stored value is absent and never replacing a stored value;
+  `start.earliest` and `end.latest` are never touched (16.3, 16.4). Presence outside the outer bounds attaches and warns (16.9).
 - `remove_observation` keeps the remaining Observations byte-identical and in relative order, and
   recomputes a core bound only when its stored value equals the pre-removal aggregate (design
   decision 3); a hand-entered bound survives and the difference surfaces as a coverage suggestion
@@ -1017,13 +1017,13 @@ including for data whose stored version already equals the current format versio
 
 **Validates: Requirements 13.4**
 
-### Property 31: Observations tighten the documented core and never touch the outer bounds
+### Property 31: Observations fill an empty documented core and never touch a bound that is set
 
 *For any* Residence_Fact and any sequence of Observation attachments, edits and removals arriving by any
 route — single Source, multi-source selection, or bulk paste — `start.earliest` and `end.latest` remain
 byte-identical throughout; attaching sets `start.latest` to the lowest `observed_from` among the fact's
-Observations when the stored value is absent or later and `end.earliest` to the highest `observed_to`
-when absent or earlier, leaving a tighter stored bound in place; each attached Observation keeps its own
+Observations only when the stored value is absent and `end.earliest` to the highest `observed_to`
+only when absent, leaving every stored bound unchanged; each attached Observation keeps its own
 independently prefilled and editable span; and an Observation attesting presence outside the outer
 bounds is attached with a warning rather than an error.
 

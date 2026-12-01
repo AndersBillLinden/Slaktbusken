@@ -266,8 +266,11 @@ class TestSuggestionCompletenessAndOrdering:
             import re
             year_values = []
             for f in year_findings:
-                # Try to extract a year from the message
-                m = re.search(r"(\d{4})", f.message)
+                # The first year of a finding follows "år", "period" or
+                # "perioden". A year below 1000 (an out-of-range observation
+                # year such as 0001) has fewer than four digits, so a plain
+                # four-digit search would pick up the *second* year of a span.
+                m = re.search(r"\b(?:år|period|perioden)\s+(\d+)", f.message)
                 if m:
                     year_values.append(int(m.group(1)))
 

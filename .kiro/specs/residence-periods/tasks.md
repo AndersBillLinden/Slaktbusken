@@ -203,15 +203,15 @@ and the project's tag-comment/docstring form.
     - **Validates: Requirements 4.1, 4.7, 4.8, 4.9, 4.10, 9.2**
 
   - [x] 12.3 Implement `attach_observations` and `remove_observation`
-    - Append in order; tighten `start.latest` to `min(observed_from)` and `end.earliest` to `max(observed_to)` only when absent or looser; never touch `start.earliest`/`end.latest`; removal keeps survivors byte-identical and in relative order and recomputes a core bound only when it equals the pre-removal aggregate
+    - Append in order; fill `start.latest` with `min(observed_from)` (`_fill_start_latest`) and `end.earliest` with `max(observed_to)` (`_fill_end_earliest`) only when absent, never replacing a stored value; never touch `start.earliest`/`end.latest`; removal keeps survivors byte-identical and in relative order and recomputes a core bound only when it equals the pre-removal aggregate
     - _Requirements: 4.3, 9.5, 16.3, 16.4, 16.7, 16.8_
 
   - [x] 12.4 Write property test for observation order
     - **Property 10: Observation order is preserved through every list operation**
     - **Validates: Requirements 4.3, 16.12**
 
-  - [x] 12.5 Write property test for core tightening
-    - **Property 31: Observations tighten the documented core and never touch the outer bounds**
+  - [x] 12.5 Write property test for core fill
+    - **Property 31: Observations fill an empty documented core and never touch a bound that is set**
     - **Validates: Requirements 9.5, 16.3, 16.4, 16.5, 16.6, 16.9, 16.11**
 
   - [x] 12.6 Write property test for observation removal

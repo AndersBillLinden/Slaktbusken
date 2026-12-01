@@ -28,7 +28,7 @@ from slaktbusken.model.residence import (
 )
 from slaktbusken.model.date_semantics import exact_value
 from slaktbusken.model.record_origin import origin_key
-from slaktbusken.model.date_span import expand_iso, year_of
+from slaktbusken.model.date_span import year_of
 from slaktbusken.services.residence_coverage import CoverageGap
 
 # An Observation year is a bare four-digit year (ÅÅÅÅ) in this range
@@ -97,19 +97,24 @@ def attach_observations(
     fact: ResidenceFact,
     new_obs: Sequence[Observation],
 ) -> ResidenceFact:
-    """Append *new_obs* to *fact* and tighten the documented core.
+    """Append *new_obs* to *fact* and fill any empty documented core bound.
 
     The new Observations are appended in order after those already present
-    (Requirement 4.3). The documented core is tightened only:
+    (Requirement 4.3). The documented core is only ever *filled*, never
+    overwritten, so a value the user entered is kept:
 
     - ``start.latest`` becomes the lowest ``observed_from`` among **all** the
-      Observations (existing + new) when the stored value is absent or later
+      Observations (existing + new) when the stored value is absent
       (Requirement 16.4).
     - ``end.earliest`` becomes the highest ``observed_to`` among **all** the
-      Observations (existing + new) when the stored value is absent or earlier
+      Observations (existing + new) when the stored value is absent
       (Requirement 16.4).
     - ``start.earliest`` and ``end.latest`` are **never** touched
       (Requirement 16.3).
+
+    A source that attests presence outside the period the user recorded (a
+    family that moved, a volume from before the person was born) therefore
+    cannot change a bound that is already set.
 
     *fact* and every element of *new_obs* are left unchanged. A new
     :class:`ResidenceFact` is returned.
@@ -122,11 +127,9 @@ def attach_observations(
     # Compute the aggregate over the combined set.
     agg_from, agg_to = core_aggregate(combined_obs)
 
-    # Tighten start.latest: use aggregate when absent or looser (later year).
-    new_start_latest = _tighten_start_latest(fact.start.latest, agg_from)
-
-    # Tighten end.earliest: use aggregate when absent or looser (earlier year).
-    new_end_earliest = _tighten_end_earliest(fact.end.earliest, agg_to)
+    # start.latest / end.earliest: use the aggregate only when nothing is stored.
+    new_start_latest = _fill_start_latest(fact.start.latest, agg_from)
+    new_end_earliest = _fill_end_earliest(fact.end.earliest, agg_to)
 
     # Build the result — a fresh ResidenceFact that shares no mutable state.
     new_start = Endpoint(
@@ -862,83 +865,34 @@ def _obs_year(value: str) -> int | None:
 # ---------------------------------------------------------------------------
 
 
-def _tighten_start_latest(
+def _fill_start_latest(
     stored: str | None,
     aggregate_from: str | None,
 ) -> str | None:
-    """Return the tighter value for ``start.latest``.
+    """Return ``start.latest`` after attaching: the stored value, else the aggregate.
 
-    The aggregate (lowest ``observed_from``) is used when the stored value is
-    absent or *later* (a later year is looser for a start bound — we want the
-    earliest documented start).
+    A stored value (whatever it is) is the user's own conclusion and is never
+    replaced by an Observation. The aggregate (lowest ``observed_from``) is
+    used only when nothing is stored.
     """
-    if aggregate_from is None:
-        return stored
-    if stored is None or stored.strip() == "":
-        return aggregate_from
-    # Both present — use the earlier (numerically lower) year.
-    try:
-        stored_year = int(stored.strip())
-        agg_year = int(aggregate_from.strip())
-    except ValueError:
-        # Stored is not a plain year (could be ÅÅÅÅ-MM or ÅÅÅÅ-MM-DD).
-        # Compare as strings; the aggregate is always a plain 4-digit year.
-        # A stored ISO value of finer precision keeps its form when it is
-        # earlier or equal; otherwise the aggregate replaces it.
-        from slaktbusken.model.date_span import expand_iso
-
-        stored_span = expand_iso(stored)
-        agg_span = expand_iso(aggregate_from)
-        if stored_span is None:
-            return aggregate_from
-        if agg_span is None:
-            return stored
-        # "Earlier" for start.latest means the first day is earlier or equal.
-        if stored_span.first <= agg_span.first:
-            return stored
-        return aggregate_from
-
-    if stored_year <= agg_year:
+    if stored is not None and stored.strip() != "":
         return stored
     return aggregate_from
 
 
-def _tighten_end_earliest(
+def _fill_end_earliest(
     stored: str | None,
     aggregate_to: str | None,
 ) -> str | None:
-    """Return the tighter value for ``end.earliest``.
+    """Return ``end.earliest`` after attaching: the stored value, else the aggregate.
 
-    The aggregate (highest ``observed_to``) is used when the stored value is
-    absent or *earlier* (an earlier year is looser for an end bound — we want
-    the latest documented end).
+    A stored value (whatever it is) is the user's own conclusion and is never
+    replaced by an Observation. The aggregate (highest ``observed_to``) is
+    used only when nothing is stored.
     """
-    if aggregate_to is None:
-        return stored
-    if stored is None or stored.strip() == "":
-        return aggregate_to
-    # Both present — use the later (numerically higher) year.
-    try:
-        stored_year = int(stored.strip())
-        agg_year = int(aggregate_to.strip())
-    except ValueError:
-        from slaktbusken.model.date_span import expand_iso
-
-        stored_span = expand_iso(stored)
-        agg_span = expand_iso(aggregate_to)
-        if stored_span is None:
-            return aggregate_to
-        if agg_span is None:
-            return stored
-        # "Later" for end.earliest means the last day is later or equal.
-        if stored_span.last >= agg_span.last:
-            return stored
-        return aggregate_to
-
-    if stored_year >= agg_year:
+    if stored is not None and stored.strip() != "":
         return stored
     return aggregate_to
-
 
 def _values_equal(stored: str | None, aggregate: str | None) -> bool:
     """Whether the stored value equals the aggregate (both as trimmed strings).

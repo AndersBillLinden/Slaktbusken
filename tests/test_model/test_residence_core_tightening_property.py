@@ -1,11 +1,12 @@
-# Feature: residence-periods, Property 31: Observations tighten the documented core and never touch the outer bounds
-"""Property-based test for core tightening.
+# Feature: residence-periods, Property 31: Observations fill an empty documented core and never touch a bound that is set
+"""Property-based test for the documented core after attaching observations.
 
-Feature: residence-periods, Property 31: Observations tighten the documented core and never touch the outer bounds
+Feature: residence-periods, Property 31: Observations fill an empty documented core and never touch a bound that is set
 
-After attaching observations, `start.latest` equals min(observed_from) when the stored
-value was absent or later, `end.earliest` equals max(observed_to) when absent or earlier,
-and `start.earliest`/`end.latest` are NEVER touched.
+After attaching observations, `start.latest` equals min(observed_from) only when no value
+was stored, `end.earliest` equals max(observed_to) only when no value was stored, a stored
+value (entered by the user) is never replaced, and `start.earliest`/`end.latest` are NEVER
+touched.
 
 **Validates: Requirements 9.5, 16.3, 16.4, 16.5, 16.6, 16.9, 16.11**
 """
@@ -20,32 +21,12 @@ from slaktbusken.services.residence_edit_ops import attach_observations
 from tests.test_model.residence_strategies import observations, residence_facts
 
 
-# ---------------------------------------------------------------------------
-# Strategies
-# ---------------------------------------------------------------------------
+def _is_empty(value: str | None) -> bool:
+    return value is None or value.strip() == ""
 
 
-def _parse_year(value: str | None) -> int | None:
-    """Parse a four-digit year from a value, returning None if absent/malformed."""
-    if value is None:
-        return None
-    trimmed = value.strip()
-    if len(trimmed) != 4 or not trimmed.isdigit():
-        return None
-    return int(trimmed)
-
-
-# ---------------------------------------------------------------------------
-# Test class
-# ---------------------------------------------------------------------------
-
-
-class TestCoreTighteningProperty:
-    """Property 31: Observations tighten the documented core and never touch the outer bounds.
-
-    After attaching observations, `start.latest` equals min(observed_from) when the stored
-    value was absent or later, `end.earliest` equals max(observed_to) when absent or earlier,
-    and `start.earliest`/`end.latest` are NEVER touched.
+class TestCoreFillProperty:
+    """Property 31: Observations fill an empty documented core and never touch a bound that is set.
 
     **Validates: Requirements 9.5, 16.3, 16.4, 16.5, 16.6, 16.9, 16.11**
     """
@@ -64,83 +45,37 @@ class TestCoreTighteningProperty:
         ),
     )
     @settings(max_examples=100, deadline=None)
-    def test_observations_tighten_core_and_never_touch_outer_bounds(
+    def test_observations_fill_empty_core_and_never_touch_set_bounds(
         self,
         fact: ResidenceFact,
         new_obs: list[Observation],
     ) -> None:
-        """Attaching observations tightens the documented core and never modifies outer bounds.
+        """Attaching observations fills only empty core bounds and never changes outer bounds.
 
-        Feature: residence-periods, Property 31: Observations tighten the documented core and never touch the outer bounds
+        Feature: residence-periods, Property 31: Observations fill an empty documented core and never touch a bound that is set
 
         **Validates: Requirements 9.5, 16.3, 16.4, 16.5, 16.6, 16.9, 16.11**
         """
-        # Record original outer bounds before attaching.
-        original_start_earliest = fact.start.earliest
-        original_end_latest = fact.end.latest
-
-        # Attach observations.
         result = attach_observations(fact, new_obs)
 
-        # --- Assertion 1: start.earliest and end.latest are NEVER touched (Req 16.3) ---
-        assert result.start.earliest == original_start_earliest, (
-            f"start.earliest was modified: {original_start_earliest!r} -> {result.start.earliest!r}"
-        )
-        assert result.end.latest == original_end_latest, (
-            f"end.latest was modified: {original_end_latest!r} -> {result.end.latest!r}"
-        )
+        # Outer bounds are never touched (Req 16.3).
+        assert result.start.earliest == fact.start.earliest
+        assert result.end.latest == fact.end.latest
 
-        # --- Assertion 2: start.latest equals min(observed_from) when stored was absent or later (Req 16.4) ---
-        # Compute the aggregate over ALL observations (existing + new).
-        all_obs = list(fact.observations) + list(new_obs)
-        agg_from, agg_to = core_aggregate(all_obs)
+        agg_from, agg_to = core_aggregate(list(fact.observations) + list(new_obs))
 
-        # For start.latest: the tighter value should be the earlier (lower) year.
-        stored_start_latest = fact.start.latest
-        stored_start_latest_year = _parse_year(stored_start_latest)
-        agg_from_year = _parse_year(agg_from)
+        # start.latest: kept when set, aggregate only when nothing was stored (Req 16.4).
+        if _is_empty(fact.start.latest):
+            assert result.start.latest == agg_from
+        else:
+            assert result.start.latest == fact.start.latest
 
-        if agg_from_year is not None:
-            if stored_start_latest is None or stored_start_latest.strip() == "":
-                # Stored was absent → result should equal the aggregate.
-                assert result.start.latest == agg_from, (
-                    f"start.latest should be {agg_from!r} when stored was absent, "
-                    f"got {result.start.latest!r}"
-                )
-            elif stored_start_latest_year is not None:
-                # Both are plain years — the result should be the minimum (earliest).
-                if stored_start_latest_year <= agg_from_year:
-                    assert result.start.latest == stored_start_latest, (
-                        f"start.latest should stay {stored_start_latest!r} (already tighter), "
-                        f"got {result.start.latest!r}"
-                    )
-                else:
-                    assert result.start.latest == agg_from, (
-                        f"start.latest should become {agg_from!r} (tighter), "
-                        f"got {result.start.latest!r}"
-                    )
+        # end.earliest: kept when set, aggregate only when nothing was stored (Req 16.4).
+        if _is_empty(fact.end.earliest):
+            assert result.end.earliest == agg_to
+        else:
+            assert result.end.earliest == fact.end.earliest
 
-        # --- Assertion 3: end.earliest equals max(observed_to) when stored was absent or earlier (Req 16.4) ---
-        stored_end_earliest = fact.end.earliest
-        stored_end_earliest_year = _parse_year(stored_end_earliest)
-        agg_to_year = _parse_year(agg_to)
-
-        if agg_to_year is not None:
-            if stored_end_earliest is None or stored_end_earliest.strip() == "":
-                # Stored was absent → result should equal the aggregate.
-                assert result.end.earliest == agg_to, (
-                    f"end.earliest should be {agg_to!r} when stored was absent, "
-                    f"got {result.end.earliest!r}"
-                )
-            elif stored_end_earliest_year is not None:
-                # Both are plain years — the result should be the maximum (latest).
-                if stored_end_earliest_year >= agg_to_year:
-                    assert result.end.earliest == stored_end_earliest, (
-                        f"end.earliest should stay {stored_end_earliest!r} (already tighter), "
-                        f"got {result.end.earliest!r}"
-                    )
-                else:
-                    assert result.end.earliest == agg_to, (
-                        f"end.earliest should become {agg_to!r} (tighter), "
-                        f"got {result.end.earliest!r}"
-                    )
+        # The observations are appended in order, whatever happens to the bounds.
+        assert result.observations[: len(fact.observations)] == list(fact.observations)
+        assert result.observations[len(fact.observations):] == list(new_obs)
