@@ -29,6 +29,10 @@ def build() -> None:
         "--add-data=slaktbusken/ui/icons/events;slaktbusken/ui/icons/events",
         "--add-data=slaktbusken/ui/icons/gender;slaktbusken/ui/icons/gender",
         "--add-data=slaktbusken/ui/icons/misc;slaktbusken/ui/icons/misc",
+        # Bundle static UI files (map_template.html used by the map dialog)
+        "--add-data=slaktbusken/ui/static;slaktbusken/ui/static",
+        # Bundle county data (sweden_counties.json loaded by county_registry)
+        "--add-data=slaktbusken/data/sweden_counties.json;slaktbusken/data",
         # Ensure PySide6 plugins are collected
         "--collect-all=PySide6",
     ])
