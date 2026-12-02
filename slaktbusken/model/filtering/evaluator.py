@@ -41,6 +41,11 @@ class EvaluationContext:
         self._dna_profile_ids: dict[str, set[str]] = {}
         self._dna_match_persons: dict[str, set[str]] = {}
 
+    @property
+    def data(self) -> ProjectData:
+        """The live project (read only)."""
+        return self._data
+
     # -- lazily built shared structures ---------------------------------
 
     @property

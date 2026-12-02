@@ -22,7 +22,7 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
     - `FilterModel` with `tab_count`, `total_count`, `active_conditions`, `reset_all`, `clone` (deep copy); no cached counts; no Qt import
     - Placeholder `EventsPlacesSettings` holding only `place_id` until task 1.3 adds the condition list
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.9, 1.10, 7.5, 7.7, 8.1, 9.1, 16.1, 16.6, 17.3, 18.1, 18.4, 18.15, 19.1, 19.8, 19.9, 23.4_
-  - [~] 1.3 Create `event_condition.py` and complete `EventsPlacesSettings`
+  - [x] 1.3 Create `event_condition.py` and complete `EventsPlacesSettings`
     - `EventCondition` dataclass with the fields and defaults of the design
     - `EventsPlacesSettings.conditions`, `add_condition() -> bool` capped at `MAXIMUM_EVENT_CONDITIONS = 20`, `remove_condition(index)`, per-condition descriptions, reset closures that remove exactly one condition
     - Hidden sub-settings (cause of death for Missing/Multiple/All_Event_Types, date/place/source for Missing/Multiple) are ignored in `active_conditions()` and descriptions
@@ -53,7 +53,7 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
 - [~] 2. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 3. Evaluator building blocks
+- [x] 3. Evaluator building blocks
   - [x] 3.1 Create `place_hierarchy.py` with `PlaceHierarchyIndex`
     - Parent-to-children map built once; `descendants(place_id)` includes the place itself, uses a visited set so a `parent_place_id` cycle terminates and each place is counted once; unknown id returns an empty set
     - _Requirements: 9.5, 9.9, 9.10, 9.11_
@@ -78,12 +78,12 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
     - Memoised lookups: `person_events` (participants plus events of the person's families, deduplicated by event id, built in one pass), `place_descendants`, `ancestors`, `descendants`, relationship one-hops, `dna_profile_ids`, `dna_match_persons`, `research_index`
     - Build the `RelationshipGraph` and `PlaceHierarchyIndex` once per context; unresolvable ids return empty sets instead of raising; never mutates `ProjectData`
     - _Requirements: 11.11, 22.5, 22.6, 23.1, 23.2, 23.8_
-  - [~] 3.8 Write a property test for computation counts
+  - [x] 3.8 Write a property test for computation counts
     - **Property 23: Repeated references to the same place or relationship are computed once per evaluation**
     - **Validates: Requirements 22.5**
 
 - [ ] 4. Per-tab evaluators
-  - [~] 4.1 Create `general_eval.py`
+  - [x] 4.1 Create `general_eval.py`
     - Given names, Surname and Birth surname over Name records (trimmed, asterisk-stripped, case-insensitive substring, `birth` type only for Birth surname, independent records for Given names and Surname), gender with the Unknown fallback, Title, Occupation and Notes on the person fields only
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.6, 7.8, 7.9, 7.10, 7.11, 7.12, 8.2, 8.4, 8.5, 8.6, 8.7_
   - [~] 4.2 Write property tests for the General tab
@@ -111,7 +111,7 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
   - [~] 4.7 Write unit tests for event conditions
     - Has, Missing and Multiple; multiple sources on one event; several simultaneous conditions; ignored hidden fields; same-event matching; the marriage example of Requirement 11; the eight searches of Requirement 11.13 expressed only with Event_Conditions; migrated `socken` places found by the Place_Filter
     - _Requirements: 9.10, 11.9, 11.10, 11.13, 25.2, 25.6_
-  - [~] 4.8 Create `relationships_eval.py`
+  - [x] 4.8 Create `relationships_eval.py`
     - Biological Parents options (Has both, Missing exactly one, Missing at least one, Missing both), Children, Partners, Siblings (Has/Missing), Ancestor_Filter and Descendant_Filter through `traverse` with the two independent checkboxes, AND of both filters
     - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.7, 16.8, 16.9, 16.11, 16.12, 17.4, 17.5, 17.6, 17.7, 17.8, 17.9, 17.10, 17.11, 17.12, 17.13, 17.15_
   - [~] 4.9 Write property tests and unit tests for relationships
@@ -119,14 +119,14 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
     - **Property 19: Ancestor/Descendant traversal is type-aware, start-inclusive, deduplicated and cycle-safe**
     - Add unit tests for every Biological Parents option, adoptive and foster parents not counting as biological, half-siblings, independent checkboxes, combining ancestors and descendants, and a start person excluded by another condition
     - **Validates: Requirements 16.2, 16.3, 16.4, 16.5, 16.7, 16.8, 16.9, 16.12, 17.4, 17.5, 17.6, 17.7, 17.8, 17.9, 17.10, 17.11, 17.12, 17.13, 25.3**
-  - [~] 4.10 Create `dna_eval.py`
+  - [x] 4.10 Create `dna_eval.py`
     - Profile existence (Has/Missing), DNA_Match_Filter through `dna_match_person_ids`, Cluster_Filter reusing `cluster_filter.py` with unchanged matching (case-insensitive substring over cluster names)
     - _Requirements: 18.2, 18.3, 18.6, 18.7, 18.8, 18.9, 18.10, 18.11, 18.14, 18.15_
   - [~] 4.11 Write property test and unit tests for DNA and Clusters
     - **Property 20: DNA_Match_Filter includes the selected person and every DNA-matched person exactly once**
     - Add unit tests for profile existence, a person with several profiles, both match directions, no duplicates, the Cluster_Filter, and combination with another tab
     - **Validates: Requirements 18.2, 18.3, 18.6, 18.7, 18.8, 18.9, 18.11, 18.14, 25.4**
-  - [~] 4.12 Create `research_eval.py`
+  - [x] 4.12 Create `research_eval.py`
     - Delegate each person's decision to the existing `person_matches_research_filter` using the research index from the context; with no index every person has zero cases
     - _Requirements: 19.2, 19.3, 19.4, 19.10, 23.7_
   - [~] 4.13 Write property test and regression tests for Research Cases
@@ -161,7 +161,7 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
     - Add unit tests for the settings file round trip, an old settings file without the new key, invalid stored values, and a project save leaving no filter state in the project file
     - **Validates: Requirements 3.7, 3.8, 23.3, 25.10**
 
-- [ ] 7. Reusable widgets and package structure
+- [x] 7. Reusable widgets and package structure
   - [x] 7.1 Convert `filter_dialog.py` into the `filter_dialog/` package
     - Move the existing module with `smart_relocate` to `slaktbusken/ui/dialogs/filter_dialog/legacy_filter_dialog.py`; add `__init__.py` re-exporting the legacy `FilterDialog` so the import path `slaktbusken.ui.dialogs.filter_dialog.FilterDialog` keeps working; create the `widgets/` subpackage
     - No behavior change; existing tests keep passing
@@ -175,25 +175,25 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
   - [x] 7.4 Create `FilterPersonSelector` in `filter_dialog/widgets/person_selector.py`
     - Wrap the existing `PersonSearchWidget`, with an optional candidate restriction (DNA_Match_Filter offers only persons with a `DnaProfile`), placeholder "— Välj person —", an unresolved id shown as "(saknad person)" without clearing the stored id
     - _Requirements: 17.1, 17.2, 17.15, 18.4, 18.5, 23.7, 23.8_
-  - [~] 7.5 Write GUI tests for the widgets and regression tests for the reused ones
+  - [x] 7.5 Write GUI tests for the widgets and regression tests for the reused ones
     - Date input errors, place and person selector placeholders, unresolved indication, candidate restriction; the place selector in the event editor, residence editor and residents dialog and `PersonSearchWidget` users behave unchanged
     - _Requirements: 12.11, 12.12, 18.5, 23.7, 23.8, 25.11_
 
 - [ ] 8. Tab widgets
-  - [~] 8.1 Create `GeneralTab` in `general_tab.py`
+  - [x] 8.1 Create `GeneralTab` in `general_tab.py`
     - Fields Förnamn, Efternamn, Födelseefternamn, Kön (Alla, Man, Kvinna, Annat, Okänt), Titel, Yrke, Anteckningar with the length limits; reads and writes `GeneralSettings`; emits a change signal; can focus the field named by an `ActiveCondition` focus hint
     - _Requirements: 7.1, 7.5, 7.7, 8.1, 8.3, 8.8, 8.9, 23.5_
   - [~] 8.2 Create `EventsPlacesTab` and `EventConditionRow` in `events_places_tab.py`
     - Place_Filter, the add control (disabled with the tooltip "Högst 20 händelsevillkor kan läggas till." at 20), one row per `EventCondition` with Condition_Type, event type, `FilterDateInput`, place option with `FilterPlaceSelector`, source option, cause of death option and text, and the remove button
     - Field visibility follows Condition_Type and event type; hidden fields keep their values but are ignored; `EventConditionRow` is a stateless row view owned by the one tab class
     - _Requirements: 9.1, 9.2, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10, 10.11, 10.12, 10.13, 13.1, 13.2, 14.1, 15.1, 15.2, 15.3, 15.8, 15.11, 15.13, 23.5_
-  - [~] 8.3 Create `RelationshipsTab` in `relationships_tab.py`
+  - [x] 8.3 Create `RelationshipsTab` in `relationships_tab.py`
     - Biologiska föräldrar, Barn, Partner, Syskon, and the Ancestor_Filter and Descendant_Filter sections with `FilterPersonSelector` and the two checkboxes, unchecked and empty by default
     - _Requirements: 16.1, 16.6, 17.1, 17.2, 17.3, 17.15, 23.5_
-  - [~] 8.4 Create `DnaClustersTab` in `dna_clusters_tab.py`
+  - [x] 8.4 Create `DnaClustersTab` in `dna_clusters_tab.py`
     - DNA-profil options, DNA-träff med selector limited to persons with a profile, Kluster field with the existing cluster-name autocomplete (same suggestions for the same input); no list of the selected person's profiles
     - _Requirements: 18.1, 18.4, 18.5, 18.12, 18.14, 21.4, 23.5_
-  - [~] 8.5 Create `ResearchCasesTab` in `research_cases_tab.py`
+  - [x] 8.5 Create `ResearchCasesTab` in `research_cases_tab.py`
     - The three selectors with their existing labels and options; "Saknar forskningsärenden" resets Status and Actions to their first option, disables them and sets the tooltip; changing away re-enables them and removes the tooltip
     - _Requirements: 19.1, 19.5, 19.6, 19.7, 19.9, 23.5_
   - [~] 8.6 Write GUI tests for `GeneralTab`

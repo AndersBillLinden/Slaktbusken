@@ -16,6 +16,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Optional
 
+from slaktbusken.model.filtering.event_condition import (
+    MAXIMUM_EVENT_CONDITIONS,
+    EventCondition,
+)
 from slaktbusken.ui.swedish_locale import (
     FILTER_BIOLOGICAL_PARENTS_LABELS,
     FILTER_DNA_PROFILE_LABELS,
@@ -222,13 +226,30 @@ class GeneralSettings:
 
 @dataclass
 class EventsPlacesSettings:
-    """Settings of the Events and Places tab.
-
-    Task 1.3 adds the Event_Condition list (``conditions``) and extends
-    ``active_conditions()`` and ``reset()``; the Place_Filter stays here.
-    """
+    """Settings of the Events and Places tab (Place_Filter and Event_Conditions)."""
 
     place_id: Optional[str] = None
+    conditions: list[EventCondition] = field(default_factory=list)
+
+    def add_condition(self) -> bool:
+        """Append a neutral Has condition; ``False`` when the list is full."""
+        if len(self.conditions) >= MAXIMUM_EVENT_CONDITIONS:
+            return False
+        self.conditions.append(EventCondition())
+        return True
+
+    def remove_condition(self, index: int) -> None:
+        """Remove the condition at ``index``; other conditions are unchanged."""
+        del self.conditions[index]
+
+    def _remove_by_identity(self, condition: EventCondition) -> Callable[[], None]:
+        def reset() -> None:
+            for position, existing in enumerate(self.conditions):
+                if existing is condition:
+                    del self.conditions[position]
+                    return
+
+        return reset
 
     def active_conditions(self) -> list[ActiveCondition]:
         conditions: list[ActiveCondition] = []
@@ -241,10 +262,20 @@ class EventsPlacesSettings:
                     _reset_attrs(self, place_id=None),
                 )
             )
+        for index, condition in enumerate(self.conditions):
+            conditions.append(
+                make_condition(
+                    f"events_places.condition.{index}",
+                    TAB_EVENTS_PLACES,
+                    condition.description(),
+                    self._remove_by_identity(condition),
+                )
+            )
         return conditions
 
     def reset(self) -> None:
         self.place_id = None
+        self.conditions.clear()
 
 
 @dataclass
