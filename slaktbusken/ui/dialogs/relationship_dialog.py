@@ -113,8 +113,12 @@ class RelationshipDialog(QDialog):
         super().__init__(parent)
         self._data = data
         self._calculator = RelationshipCalculator(data)
+        # Life years of every person, built in one pass over the events (looking
+        # each person up in all events was quadratic in large projects).
+        self._life_years = RelationshipDialog._life_years_by_person(data)
         self._persons: list[Person] = sorted(
-            data.persons, key=lambda p: self._person_display_name(p, data)
+            data.persons,
+            key=lambda p: self._person_display_name(p, data, self._life_years),
         )
         self._person_id_map: dict[int, str] = {}  # combo index -> person id
 
@@ -316,7 +320,7 @@ class RelationshipDialog(QDialog):
 
         display_names: list[str] = []
         for idx, person in enumerate(self._persons):
-            display = self._person_display_name(person, self._data)
+            display = self._person_display_name(person, self._data, self._life_years)
             self._combo_a.addItem(display)
             self._combo_b.addItem(display)
             self._person_id_map[idx] = person.id
@@ -1221,7 +1225,9 @@ class RelationshipDialog(QDialog):
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _person_display_name(person: Person, data=None) -> str:
+    def _person_display_name(
+        person: Person, data=None, life_years: dict[str, str] | None = None
+    ) -> str:
         """Get display name for a person (Förnamn Efternamn (f.år–d.år)).
 
         Uses parse_given_name() to strip tilltalsnamn asterisk markers
@@ -1231,6 +1237,8 @@ class RelationshipDialog(QDialog):
         Args:
             person: The Person instance.
             data: Optional ProjectData to look up birth/death events.
+            life_years: Optional prebuilt result of ``_life_years_by_person``
+                for many persons in a row.
 
         Returns:
             Formatted display name string.
@@ -1249,12 +1257,49 @@ class RelationshipDialog(QDialog):
             if parts:
                 display = " ".join(parts)
                 # Add birth/death years if data available
-                if data is not None:
+                if life_years is not None:
+                    years = life_years.get(person.id, "")
+                elif data is not None:
                     years = RelationshipDialog._get_life_years(person.id, data)
+                else:
+                    years = ""
+                if data is not None or life_years is not None:
                     if years:
                         display = f"{display} ({years})"
                 return display
         return f"[Okänd] ({person.id})"
+
+    @staticmethod
+    def _life_years_by_person(data) -> dict[str, str]:
+        """``_get_life_years`` for every person, in one pass over the events.
+
+        Same rule: the last dated birth and death event (in project order)
+        that has the person as a participant give the years.
+        """
+        births: dict[str, str] = {}
+        deaths: dict[str, str] = {}
+        for event in data.events:
+            if not event.date or not event.date.value:
+                continue
+            if event.type not in ("birth", "death"):
+                continue
+            year = display_year(event.date) or ""
+            if not year:
+                continue
+            target = births if event.type == "birth" else deaths
+            for person_id in {p.person_id for p in event.participants}:
+                target[person_id] = year
+        result: dict[str, str] = {}
+        for person_id in set(births) | set(deaths):
+            birth_year = births.get(person_id, "")
+            death_year = deaths.get(person_id, "")
+            if birth_year and death_year:
+                result[person_id] = f"{birth_year}–{death_year}"
+            elif birth_year:
+                result[person_id] = f"{birth_year}–"
+            else:
+                result[person_id] = f"–{death_year}"
+        return result
 
     @staticmethod
     def _get_life_years(person_id: str, data) -> str:

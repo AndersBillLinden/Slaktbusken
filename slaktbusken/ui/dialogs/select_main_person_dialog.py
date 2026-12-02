@@ -25,7 +25,10 @@ from PySide6.QtWidgets import (
 
 from slaktbusken.model.event import Event
 from slaktbusken.model.person import Person
-from slaktbusken.ui.person_list_panel import get_person_birth_death_years
+from slaktbusken.ui.person_list_panel import (
+    events_by_participant,
+    get_person_birth_death_years,
+)
 
 
 class SelectMainPersonDialog(QDialog):
@@ -134,6 +137,9 @@ class SelectMainPersonDialog(QDialog):
             Lista av tupler (person_id, visningstext, sökbar text i lowercase).
         """
         items: list[tuple[str, str, str, str]] = []
+        # Each person's own events, built once: looking every person up in the
+        # whole event list was quadratic in large projects.
+        own_events = events_by_participant(self._events)
         for person in self._persons:
             if not person.names:
                 continue
@@ -142,7 +148,7 @@ class SelectMainPersonDialog(QDialog):
             given = first_name.given
 
             birth_year, death_year = get_person_birth_death_years(
-                person, self._events
+                person, own_events.get(person.id, [])
             )
 
             # Format: "Efternamn, Förnamn (född–död)"

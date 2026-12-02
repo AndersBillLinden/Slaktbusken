@@ -38,8 +38,14 @@ def _person_label(person) -> str:
     return text or person.id
 
 
-def _family_label(data: ProjectData, family) -> str:
-    persons = {p.id: p for p in data.persons}
+def _persons_by_id(data: ProjectData) -> dict:
+    """Persons by id; with duplicate ids the last one wins, as before."""
+    return {p.id: p for p in data.persons}
+
+
+def _family_label(data: ProjectData, family, persons: Optional[dict] = None) -> str:
+    if persons is None:
+        persons = _persons_by_id(data)
     names = [
         _person_label(persons[partner.person_id])
         for partner in family.partners
@@ -48,11 +54,12 @@ def _family_label(data: ProjectData, family) -> str:
     return " och ".join(names) if names else family.id
 
 
-def _event_label(data: ProjectData, event) -> str:
+def _event_label(data: ProjectData, event, persons: Optional[dict] = None) -> str:
     parts = [get_event_type_label(event.type)]
     if event.date is not None and format_date_sv(event.date):
         parts.append(format_date_sv(event.date))
-    persons = {p.id: p for p in data.persons}
+    if persons is None:
+        persons = _persons_by_id(data)
     for participant in event.participants[:1]:
         if participant.person_id in persons:
             parts.append(_person_label(persons[participant.person_id]))
@@ -67,10 +74,14 @@ def _all_labels(data: ProjectData, entity_type: str) -> dict[str, str]:
     """Return ``{id: label}`` for every existing entity of one type."""
     if entity_type == "person":
         return {p.id: _person_label(p) for p in data.persons}
+    # The person lookup is built once for all labels; building it per family
+    # or event made this quadratic (events x persons) in large projects.
     if entity_type == "family":
-        return {f.id: _family_label(data, f) for f in data.families}
+        persons = _persons_by_id(data)
+        return {f.id: _family_label(data, f, persons) for f in data.families}
     if entity_type == "event":
-        return {e.id: _event_label(data, e) for e in data.events}
+        persons = _persons_by_id(data)
+        return {e.id: _event_label(data, e, persons) for e in data.events}
     if entity_type == "place":
         return {p.id: p.name or p.id for p in data.places}
     if entity_type == "source":
@@ -84,9 +95,47 @@ def _all_labels(data: ProjectData, entity_type: str) -> dict[str, str]:
     return {}
 
 
+_COLLECTIONS = {
+    "person": "persons",
+    "family": "families",
+    "event": "events",
+    "place": "places",
+    "source": "sources",
+    "media": "media",
+    "dna_match": "dna_matches",
+    "dna_cluster": "dna_clusters",
+}
+
+
 def entity_label(data: ProjectData, entity_type: str, entity_id: str) -> Optional[str]:
-    """Return the display label of an entity, or ``None`` when it does not exist."""
-    return _all_labels(data, entity_type).get(entity_id)
+    """Return the display label of an entity, or ``None`` when it does not exist.
+
+    Builds only the one label asked for (``_all_labels`` builds every label of
+    the type). With duplicate ids the last entity wins, as in ``_all_labels``.
+    """
+    field = _COLLECTIONS.get(entity_type)
+    if field is None:
+        return None
+    entity = next(
+        (e for e in reversed(getattr(data, field)) if e.id == entity_id), None
+    )
+    if entity is None:
+        return None
+    if entity_type == "person":
+        return _person_label(entity)
+    if entity_type == "family":
+        return _family_label(data, entity)
+    if entity_type == "event":
+        return _event_label(data, entity)
+    if entity_type == "place":
+        return entity.name or entity.id
+    if entity_type == "source":
+        return entity.title or entity.id
+    if entity_type == "media":
+        return entity.title or entity.file or entity.id
+    if entity_type == "dna_match":
+        return _dna_match_label(data, entity)
+    return entity.name or entity.id  # dna_cluster
 
 
 def entity_choices(data: ProjectData, entity_type: str) -> list[tuple[str, str]]:

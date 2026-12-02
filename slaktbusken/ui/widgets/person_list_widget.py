@@ -28,7 +28,10 @@ from slaktbusken.model.event import Event
 from slaktbusken.model.media import MediaItem
 from slaktbusken.model.person import Person
 from slaktbusken.model.project import ProjectData
-from slaktbusken.ui.person_list_panel import get_person_birth_death_years
+from slaktbusken.ui.person_list_panel import (
+    events_by_participant,
+    get_person_birth_death_years,
+)
 
 
 def _person_display_name(person: Person, events: list[Event] | None = None) -> str:
@@ -166,8 +169,15 @@ class PersonListWidget(QWidget):
         """Populate the combo box with all persons from project data."""
         self._person_combo.clear()
         self._person_combo.addItem("", "")  # Empty placeholder item
+        # Each person's own events, built once (see events_by_participant). The
+        # whole list is still passed as "events" when it is empty, so a project
+        # without events shows plain names exactly as before.
+        events = self._project_data.events
+        own_events = events_by_participant(events)
         for person in self._project_data.persons:
-            display = _person_display_name(person, self._project_data.events)
+            display = _person_display_name(
+                person, own_events.get(person.id, []) if events else events
+            )
             self._person_combo.addItem(display, person.id)
 
     def load_for_media_item(self, media_item: MediaItem) -> None:

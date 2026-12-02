@@ -230,6 +230,24 @@ def extract_year(date_value_str: str) -> str:
     return ""
 
 
+def events_by_participant(events: list[Event]) -> dict[str, list[Event]]:
+    """Each person's events in project order, built in one pass.
+
+    An event appears once per person even when the person is listed twice.
+    Passing a person's list to :func:`get_person_birth_death_years` (or the
+    other per-person helpers) gives the same result as passing all events,
+    without scanning every event for every person.
+    """
+    result: dict[str, list[Event]] = {}
+    for event in events:
+        seen: set[str] = set()
+        for participant in event.participants:
+            if participant.person_id not in seen:
+                seen.add(participant.person_id)
+                result.setdefault(participant.person_id, []).append(event)
+    return result
+
+
 def get_person_birth_death_years(
     person: Person,
     events: list[Event],
@@ -595,16 +613,10 @@ def build_person_display_list(
     # 3,500 persons and 16,600 events. Each person now gets their own events
     # and families, in project order, so the helpers give the same results.
     event_by_id: dict[str, Event] = {e.id: e for e in events}
-    events_by_person: dict[str, list[Event]] = {}
-    for event in events:
-        seen: set[str] = set()
-        for participant in event.participants:
-            if participant.person_id not in seen:
-                seen.add(participant.person_id)
-                events_by_person.setdefault(participant.person_id, []).append(event)
+    events_by_person = events_by_participant(events)
     families_by_partner: dict[str, list[Family]] = {}
     for family in families:
-        seen = set()
+        seen: set[str] = set()
         for partner in family.partners:
             if partner.person_id not in seen:
                 seen.add(partner.person_id)
