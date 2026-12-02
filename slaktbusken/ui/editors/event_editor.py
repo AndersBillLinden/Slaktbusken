@@ -60,6 +60,7 @@ from slaktbusken.model.event_citations import (
     event_citations,
 )
 from slaktbusken.model.media import LinkedEntity, MediaItem
+from slaktbusken.model.person import Person
 from slaktbusken.model.project import ProjectData
 from slaktbusken.model.source import Source
 from slaktbusken.services.event_media_service import EventMediaService
@@ -281,6 +282,41 @@ def is_plausible_parent(
     return True
 
 
+
+class _LifeYearIndex:
+    """Persons by id and their birth and death years, built in one pass.
+
+    Gives the same answers as scanning the project for every person:
+    ``person`` is the first person with the id, and ``year`` comes from the
+    first event of that type (in project order) that has the person as a
+    participant, so a first event without a usable year gives "" even when a
+    later one has a year (as ``EventEditor._person_event_year`` does).
+    """
+
+    _TYPES = ("birth", "death")
+
+    def __init__(self, project_data: ProjectData) -> None:
+        self._persons: dict[str, Person] = {}
+        for person in project_data.persons:
+            self._persons.setdefault(person.id, person)
+        self._years: dict[tuple[str, str], str] = {}
+        for event in project_data.events:
+            if event.type not in self._TYPES:
+                continue
+            year: str | None = None
+            for participant in event.participants:
+                key = (participant.person_id, event.type)
+                if key not in self._years:
+                    if year is None:
+                        year = display_year(event.date) or ""
+                    self._years[key] = year
+
+    def person(self, person_id: str) -> "Person | None":
+        return self._persons.get(person_id)
+
+    def year(self, person_id: str, event_type: str) -> str:
+        return self._years.get((person_id, event_type), "")
+
 class EventEditor(EditorRegistryParticipant, QWidget):
     """Editor widget for Event records.
 
@@ -342,6 +378,9 @@ class EventEditor(EditorRegistryParticipant, QWidget):
         # True while the loaded event has an unparsed date that the form shows
         # read-only; an empty date field then means "keep it".
         self._loaded_unparsed: bool = False
+        # The (label, person id) rows the participant person combo was last
+        # filled with, so an unchanged list is not rebuilt.
+        self._participant_combo_rows: list[tuple[str, str]] = []
 
         # Set up UI inside a scroll area so content is accessible even in
         # smaller windows (edit mode shows all sections simultaneously).
@@ -992,23 +1031,33 @@ class EventEditor(EditorRegistryParticipant, QWidget):
         """
         child_birth_year = self._current_placement_child_birth_year()
 
-        combo = self._ui.participant_person_combo
-        combo.clear()
-        combo.addItem("", "")
+        # One pass over persons and events for the whole list. Looking each
+        # person's birth and death up in the event list separately made this
+        # quadratic (persons x events) and took most of a minute for a project
+        # with a few thousand persons. The index is built per call, so it always
+        # reflects the current project data.
+        index = _LifeYearIndex(self._project_data)
+        rows: list[tuple[str, str]] = []
         for person in self._project_data.persons:
             if child_birth_year is not None:
-                candidate_birth = self._year_text_to_int(
-                    self._person_event_year(person.id, "birth")
-                )
-                candidate_death = self._year_text_to_int(
-                    self._person_event_year(person.id, "death")
-                )
+                candidate_birth = self._year_text_to_int(index.year(person.id, "birth"))
+                candidate_death = self._year_text_to_int(index.year(person.id, "death"))
                 if not is_plausible_parent(
                     candidate_birth, candidate_death, child_birth_year
                 ):
                     continue
-            display = self._get_person_display(person.id)
-            combo.addItem(display, person.id)
+            rows.append((self._get_person_display(person.id, index), person.id))
+
+        combo = self._ui.participant_person_combo
+        # Most refreshes (a type change, the repeated calls while the editor is
+        # built) produce the same list; refilling thousands of items then only
+        # costs time.
+        if rows != self._participant_combo_rows or combo.count() != len(rows) + 1:
+            combo.clear()
+            combo.addItem("", "")
+            for display, person_id in rows:
+                combo.addItem(display, person_id)
+            self._participant_combo_rows = rows
         combo.setCurrentIndex(0)
 
     # ------------------------------------------------------------------
@@ -2432,30 +2481,40 @@ class EventEditor(EditorRegistryParticipant, QWidget):
         box.exec()
         return buttons.get(box.clickedButton(), CitationChoice.CANCEL)
 
-    def _get_person_display(self, person_id: str) -> str:
+    def _get_person_display(
+        self, person_id: str, index: "_LifeYearIndex | None" = None
+    ) -> str:
         """Get a human-readable display string for a person.
 
         Args:
             person_id: The person ID to look up.
+            index: A prebuilt lookup for many calls in a row; without one the
+                person and their life years are looked up directly.
 
         Returns:
             A display string with the person's name or ID.
         """
-        for person in self._project_data.persons:
-            if person.id == person_id:
-                if person.names:
-                    name = person.names[0]
-                    parts = []
-                    if name.given:
-                        parts.append(name.given)
-                    if name.surname:
-                        parts.append(name.surname)
-                    if parts:
-                        return " ".join(parts) + self._life_year_suffix(person_id)
-                return person_id
+        person = (
+            index.person(person_id)
+            if index is not None
+            else next((p for p in self._project_data.persons if p.id == person_id), None)
+        )
+        if person is None:
+            return person_id
+        if person.names:
+            name = person.names[0]
+            parts = []
+            if name.given:
+                parts.append(name.given)
+            if name.surname:
+                parts.append(name.surname)
+            if parts:
+                return " ".join(parts) + self._life_year_suffix(person_id, index)
         return person_id
 
-    def _life_year_suffix(self, person_id: str) -> str:
+    def _life_year_suffix(
+        self, person_id: str, index: "_LifeYearIndex | None" = None
+    ) -> str:
         """Build the " (birth–death)" life-years suffix for a person.
 
         Derives the birth and death year from the four-digit year portion of
@@ -2472,13 +2531,18 @@ class EventEditor(EditorRegistryParticipant, QWidget):
 
         Args:
             person_id: The person ID to build the suffix for.
+            index: A prebuilt lookup, as for :meth:`_get_person_display`.
 
         Returns:
             The parenthesised life-years suffix, or an empty string when neither
             year is known.
         """
-        birth_year = self._person_event_year(person_id, "birth")
-        death_year = self._person_event_year(person_id, "death")
+        if index is not None:
+            birth_year = index.year(person_id, "birth")
+            death_year = index.year(person_id, "death")
+        else:
+            birth_year = self._person_event_year(person_id, "birth")
+            death_year = self._person_event_year(person_id, "death")
 
         if not birth_year and not death_year:
             return ""
