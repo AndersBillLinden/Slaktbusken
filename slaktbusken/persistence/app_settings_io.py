@@ -81,6 +81,9 @@ class AppSettings:
             holds the three-panel splitter sizes and the per-view zoom levels.
             Stored per computer here rather than in projects, since projects
             move between computers with other screens.
+        filter_dialog_state: Internal state of the Filter_Dialog, keyed by
+            window type ("FilterDialog"). Each entry holds the splitter
+            sizes. Never written to the project file.
     """
 
     recent_projects: list[str] = field(default_factory=list)
@@ -95,6 +98,7 @@ class AppSettings:
     window_geometries: dict[str, str] = field(default_factory=dict)
     person_list_column_widths: dict[str, int] = field(default_factory=dict)
     comparison_window_state: dict[str, dict] = field(default_factory=dict)
+    filter_dialog_state: dict[str, dict] = field(default_factory=dict)
 
 
 class AppSettingsService:
@@ -293,6 +297,7 @@ class AppSettingsService:
             "window_geometries": dict(settings.window_geometries),
             "person_list_column_widths": dict(settings.person_list_column_widths),
             "comparison_window_state": dict(settings.comparison_window_state),
+            "filter_dialog_state": dict(settings.filter_dialog_state),
         }
 
     def _deserialize(self, data: dict) -> AppSettings:
@@ -448,6 +453,9 @@ class AppSettingsService:
             ),
             comparison_window_state=_deserialize_comparison_window_state(
                 data.get("comparison_window_state")
+            ),
+            filter_dialog_state=_deserialize_comparison_window_state(
+                data.get("filter_dialog_state")
             ),
         )
 

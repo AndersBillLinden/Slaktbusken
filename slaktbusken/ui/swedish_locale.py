@@ -247,6 +247,121 @@ RESEARCH_ENTITY_TYPE_LABELS: dict[str, str] = {
 
 
 # ---------------------------------------------------------------------------
+# Filter dialog labels (extend-filter spec, Requirement 24)
+#
+# Plain string constants only, so the Qt-free filter model can import them.
+# Event type labels reuse EVENT_TYPE_LABELS and gender labels reuse SEX_LABELS;
+# an event type without a label shows its key verbatim (get_event_type_label).
+# ---------------------------------------------------------------------------
+
+# Tab titles
+FILTER_TAB_GENERAL = "Allmänt"
+FILTER_TAB_EVENTS_PLACES = "Händelser och platser"
+FILTER_TAB_RELATIONSHIPS = "Släktskap"
+FILTER_TAB_DNA_CLUSTERS = "DNA och Kluster"
+FILTER_TAB_RESEARCH = "Forskningsärenden"
+FILTER_TAB_WITH_COUNT = "{label} ({count})"
+
+# Buttons
+FILTER_BUTTON_OK = "OK"
+FILTER_BUTTON_APPLY = "Verkställ"
+FILTER_BUTTON_CANCEL = "Avbryt"
+
+# Sidebar
+FILTER_SIDEBAR_HEADING = "Aktiva filter ({count})"
+FILTER_SIDEBAR_AND_NOTE = "Alla villkor kombineras med OCH"
+FILTER_SIDEBAR_CLEAR_ALL = "Rensa alla filter"
+FILTER_SIDEBAR_REMOVE_TOOLTIP = "Ta bort detta villkor"
+
+# General tab
+FILTER_FIELD_GIVEN = "Förnamn"
+FILTER_FIELD_SURNAME = "Efternamn"
+FILTER_FIELD_BIRTH_SURNAME = "Födelseefternamn"
+FILTER_FIELD_TITLE = "Titel"
+FILTER_FIELD_OCCUPATION = "Yrke"
+FILTER_FIELD_NOTES = "Anteckningar"
+FILTER_FIELD_GENDER = "Kön"
+FILTER_GENDER_ALL = "Alla"
+
+# Events and places tab
+FILTER_FIELD_PLACE = "Plats"
+FILTER_PLACE_PLACEHOLDER = "— Välj plats —"
+FILTER_EVENT_CONDITIONS_HEADING = "Händelsevillkor"
+FILTER_ADD_CONDITION = "Lägg till villkor"
+FILTER_REMOVE_CONDITION = "Ta bort"
+FILTER_ADD_CONDITION_DISABLED_TOOLTIP = "Högst 20 händelsevillkor kan läggas till."
+
+CONDITION_TYPE_LABELS: dict[str, str] = {
+    "has": "Har",
+    "missing": "Saknar",
+    "multiple": "Flera",
+}
+FILTER_ALL_EVENT_TYPES = "Alla händelsetyper"
+FILTER_DATE_FROM = "Från"
+FILTER_DATE_TO = "Till"
+
+FILTER_PLACE_OPTION_LABELS: dict[str, str] = {
+    "empty": "—",
+    "has": "Har plats",
+    "missing": "Saknar plats",
+    "specific": "Viss plats",
+}
+FILTER_SOURCE_OPTION_LABELS: dict[str, str] = {
+    "all": "Alla",
+    "has": "Har källa",
+    "missing": "Saknar källa",
+}
+FILTER_CAUSE_OF_DEATH_OPTION_LABELS: dict[str, str] = {
+    "all": "Alla",
+    "has": "Har dödsorsak",
+    "missing": "Saknar dödsorsak",
+    "specific": "Viss dödsorsak",
+}
+FILTER_CAUSE_OF_DEATH_PLACEHOLDER = "Dödsorsak innehåller..."
+
+# Relationships tab
+FILTER_FIELD_BIOLOGICAL_PARENTS = "Biologiska föräldrar"
+FILTER_BIOLOGICAL_PARENTS_LABELS: dict[str, str] = {
+    "all": "Alla",
+    "has_both": "Har båda",
+    "missing_exactly_one": "Saknar exakt en",
+    "missing_at_least_one": "Saknar minst en",
+    "missing_both": "Saknar båda",
+}
+FILTER_FIELD_CHILDREN = "Barn"
+FILTER_FIELD_PARTNERS = "Partner"
+FILTER_FIELD_SIBLINGS = "Syskon"
+FILTER_HAS_MISSING_LABELS: dict[str, str] = {
+    "all": "Alla",
+    "has": "Har",
+    "missing": "Saknar",
+}
+FILTER_ANCESTOR_SECTION = "Förfäder till"
+FILTER_DESCENDANT_SECTION = "Efterkommande till"
+FILTER_INCLUDE_ADOPTIVE = "Inkludera adoptivrelationer"
+FILTER_INCLUDE_FOSTER = "Inkludera fosterrelationer"
+FILTER_PERSON_PLACEHOLDER = "— Välj person —"
+FILTER_MISSING_PERSON = "(saknad person)"
+FILTER_MISSING_PLACE = "(okänd plats)"
+
+# DNA and clusters tab
+FILTER_FIELD_DNA_PROFILE = "DNA-profil"
+FILTER_DNA_PROFILE_LABELS: dict[str, str] = {
+    "all": "Alla",
+    "has": "Har DNA-profil",
+    "missing": "Saknar DNA-profil",
+}
+FILTER_FIELD_DNA_MATCH = "DNA-träff med"
+FILTER_FIELD_CLUSTER = "Kluster"
+FILTER_CLUSTER_PLACEHOLDER = "Klusternamn..."
+
+# Error messages ("{villkor}" and "{fält}" are filled in by the caller)
+FILTER_ERROR_DATE_ORDER = "{villkor}: Från-datumet ligger efter till-datumet."
+FILTER_ERROR_DATE_UNREADABLE = "{fält}: Datumet kunde inte läsas."
+FILTER_ERROR_APPLY_FAILED = "Filtret kunde inte tillämpas."
+
+
+# ---------------------------------------------------------------------------
 # 21.4 — Swedish date formatting (YYYY-MM-DD)
 # ---------------------------------------------------------------------------
 
