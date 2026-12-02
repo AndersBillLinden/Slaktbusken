@@ -333,14 +333,28 @@ def get_person_marriage_year(
     Returns:
         The year of the first marriage event, or empty string if not found.
     """
+    return _marriage_year(
+        person,
+        events,
+        [f for f in families if any(p.person_id == person.id for p in f.partners)],
+        {e.id: e for e in events},
+    )
+
+
+def _marriage_year(
+    person: Person,
+    events: list[Event],
+    person_families: list[Family],
+    event_by_id: dict[str, Event],
+) -> str:
+    """get_person_marriage_year on prebuilt lookups.
+
+    *person_families* are the families the person is a partner in, in project
+    order; *events* may be the person's own events only (in project order),
+    since an event without the person as participant is skipped anyway.
+    """
     # Find all family event_ids for families this person is a partner in
-    event_by_id = {e.id: e for e in events}
-    for family in families:
-        person_in_family = any(
-            p.person_id == person.id for p in family.partners
-        )
-        if not person_in_family:
-            continue
+    for family in person_families:
         for event_id in family.event_ids:
             event = event_by_id.get(event_id)
             if event and event.type == "marriage" and event.date:
@@ -376,6 +390,21 @@ def get_person_event_types(
     Returns:
         Set of event type strings.
     """
+    return _event_types(
+        person,
+        events,
+        [f for f in families if any(p.person_id == person.id for p in f.partners)],
+        {e.id: e for e in events},
+    )
+
+
+def _event_types(
+    person: Person,
+    events: list[Event],
+    person_families: list[Family],
+    event_by_id: dict[str, Event],
+) -> set[str]:
+    """get_person_event_types on prebuilt lookups (see :func:`_marriage_year`)."""
     event_types: set[str] = set()
 
     # Direct participation
@@ -386,13 +415,7 @@ def get_person_event_types(
                 break
 
     # Family events (person is a partner in the family)
-    event_by_id = {e.id: e for e in events}
-    for family in families:
-        person_in_family = any(
-            p.person_id == person.id for p in family.partners
-        )
-        if not person_in_family:
-            continue
+    for family in person_families:
         for event_id in family.event_ids:
             event = event_by_id.get(event_id)
             if event:
@@ -434,6 +457,7 @@ def get_person_parish_names(
     person: Person,
     events: list[Event],
     places: list[Place],
+    place_by_id: dict[str, Place] | None = None,
 ) -> set[str]:
     """Get all parish names associated with a person's events.
 
@@ -449,8 +473,9 @@ def get_person_parish_names(
     Returns:
         Set of parish names (lowercase) associated with this person.
     """
-    # Build place lookup
-    place_by_id: dict[str, Place] = {p.id: p for p in places}
+    # Build place lookup (the caller may pass one built once for many persons)
+    if place_by_id is None:
+        place_by_id = {p.id: p for p in places}
 
     # Find all events this person participates in
     person_place_ids: set[str] = set()
@@ -564,18 +589,41 @@ def build_person_display_list(
     for fact in residences:
         person_residences.setdefault(fact.person_id, []).append(fact)
 
+    # One pass each over events and families for the whole list. The per-person
+    # helpers used to scan every event (and rebuild an event lookup) for every
+    # person, which made a refresh quadratic: about a minute and a half for
+    # 3,500 persons and 16,600 events. Each person now gets their own events
+    # and families, in project order, so the helpers give the same results.
+    event_by_id: dict[str, Event] = {e.id: e for e in events}
+    events_by_person: dict[str, list[Event]] = {}
+    for event in events:
+        seen: set[str] = set()
+        for participant in event.participants:
+            if participant.person_id not in seen:
+                seen.add(participant.person_id)
+                events_by_person.setdefault(participant.person_id, []).append(event)
+    families_by_partner: dict[str, list[Family]] = {}
+    for family in families:
+        seen = set()
+        for partner in family.partners:
+            if partner.person_id not in seen:
+                seen.add(partner.person_id)
+                families_by_partner.setdefault(partner.person_id, []).append(family)
+
     display_list: list[PersonDisplayInfo] = []
     for person in persons:
         if not person.names:
             continue
         first_name = person.names[0]
-        birth_year, death_year = get_person_birth_death_years(person, events)
+        own_events = events_by_person.get(person.id, [])
+        own_families = families_by_partner.get(person.id, [])
+        birth_year, death_year = get_person_birth_death_years(person, own_events)
         birth_date, birth_place, death_date, death_place = _get_person_birth_death_details(
-            person, events, place_by_id
+            person, own_events, place_by_id
         )
-        marriage_year = get_person_marriage_year(person, events, families)
-        event_types = get_person_event_types(person, events, families)
-        parish_names = get_person_parish_names(person, events, places)
+        marriage_year = _marriage_year(person, own_events, own_families, event_by_id)
+        event_types = _event_types(person, own_events, own_families, event_by_id)
+        parish_names = get_person_parish_names(person, own_events, places, place_by_id)
         cluster_names = get_person_cluster_names(person, dna_clusters)
 
         # Parse given name to extract tilltalsnamn and clean display string
