@@ -83,6 +83,7 @@ from slaktbusken.ui.editors.event_assembler import (
 )
 from slaktbusken.ui.generated.ui_event_editor import Ui_EventEditor
 from slaktbusken.ui.research_gateway import ResearchSection
+from slaktbusken.ui.widgets.search_combo_box import SearchComboBox, sort_by_display_text
 from slaktbusken.services.safe_io import is_safe_media_extension, resolve_within
 from slaktbusken.ui.swedish_locale import get_event_type_label, SOURCE_QUALITY_LABELS
 
@@ -238,6 +239,20 @@ PLACEMENT_PARENT_ROLES: dict[str, str] = {
     "adoption": "adoptivförälder",
     "adoption_ended": "adoptivförälder",
 }
+
+
+def _suggested_participant_role(event_type: str) -> Optional[str]:
+    """Role to pre-fill when adding a participant, or None.
+
+    Placement types offer their parent role. Family types offer their default
+    role from EVENT_TYPE_ROLES. Other types offer nothing.
+    """
+    parent_role = PLACEMENT_PARENT_ROLES.get(event_type)
+    if parent_role:
+        return parent_role
+    if event_type in FAMILY_EVENT_TYPES:
+        return EVENT_TYPE_ROLES.get(event_type)
+    return None
 
 
 # End→start type mapping for placement events. A Placement_End_Event closes a
@@ -400,6 +415,7 @@ class EventEditor(EditorRegistryParticipant, QWidget):
 
         outer_layout.addWidget(scroll_area)
 
+        self._replace_participant_person_combo()
         self._setup_tables()
         self._setup_date_section()
         self._setup_from_place_section()
@@ -715,6 +731,21 @@ class EventEditor(EditorRegistryParticipant, QWidget):
             self._on_event_media_selection_changed
         )
 
+    def _replace_participant_person_combo(self) -> None:
+        """Swap the generated participant person combo for a SearchComboBox."""
+        old = self._ui.participant_person_combo
+        layout = self._ui.participant_edit_layout
+        new = SearchComboBox(old.parentWidget())
+        new.setObjectName(old.objectName())
+        new.setSizePolicy(old.sizePolicy())
+        new.setToolTip(old.toolTip())
+        index = layout.indexOf(old)
+        layout.insertWidget(index, new)
+        layout.removeWidget(old)
+        old.setParent(None)
+        old.deleteLater()
+        self._ui.participant_person_combo = new
+
     def _populate_combos(self) -> None:
         """Fill combo boxes with available options from project data."""
         # Event type combo (Swedish labels, English keys as data)
@@ -937,15 +968,17 @@ class EventEditor(EditorRegistryParticipant, QWidget):
         self._refresh_participant_person_combo()
 
     def _offer_placement_parent_role(self) -> None:
-        """Pre-fill the participant role field with the placement parent role.
+        """Pre-fill the participant role field with a suggested role.
 
         For a placement event type the additional participant the user adds is a
         parent, so offer the matching Parent_Role ("fosterförälder" for foster
-        types, "adoptivförälder" for adoptive types) in the role input when it is
-        empty. The user remains free to override the suggestion.
+        types, "adoptivförälder" for adoptive types). For a family event type
+        offer its default role from EVENT_TYPE_ROLES. The suggestion is only
+        written when the role input is empty or holds a previous suggestion.
+        The user remains free to override it.
         """
         current_type = self._ui.type_combo.currentData() or ""
-        parent_role = PLACEMENT_PARENT_ROLES.get(current_type)
+        parent_role = _suggested_participant_role(current_type)
         current_text = self._ui.participant_role_input.text().strip()
 
         # The field is "available" for a suggestion when it is empty or still
@@ -1048,6 +1081,9 @@ class EventEditor(EditorRegistryParticipant, QWidget):
                     continue
             rows.append((self._get_person_display(person.id, index), person.id))
 
+        # Swedish order on the display label, person id as tiebreak.
+        rows = sort_by_display_text(rows, lambda r: r[0], lambda r: r[1])
+
         combo = self._ui.participant_person_combo
         # Most refreshes (a type change, the repeated calls while the editor is
         # built) produce the same list; refilling thousands of items then only
@@ -1108,6 +1144,10 @@ class EventEditor(EditorRegistryParticipant, QWidget):
         # Load event media (photos and non-photo media) for all event types
         self._refresh_photo_section()
         self._load_event_media()
+
+        # setCurrentIndex above fires the type handler only when the index
+        # changes; offer the role explicitly so an edited family event gets it.
+        self._offer_placement_parent_role()
 
     def _load_date(self, date: Optional[DateValue]) -> None:
         """Show ``date`` in the date widgets as ``DateFormState.from_date`` sees it."""

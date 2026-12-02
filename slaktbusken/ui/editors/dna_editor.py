@@ -60,6 +60,8 @@ from slaktbusken.ui.dialogs.chromosome_browser_dialog import ChromosomeBrowserDi
 from slaktbusken.ui.dna_match_display import format_match_entry, matches_filter
 from slaktbusken.ui.generated.ui_dna_editor import Ui_DnaEditor
 from slaktbusken.ui.widgets.person_search_widget import PersonSearchWidget
+from slaktbusken.ui.widgets.search_combo_box import SearchComboBox, sort_by_display_text
+from slaktbusken.ui.dialogs.dna_match_dialog import _profile_display_label
 from slaktbusken.services.research_index import ResearchIndex
 from slaktbusken.ui.research_gateway import ResearchSection
 from slaktbusken.ui.widgets.research_marker import ResearchMarkerDelegate, apply_research_marker
@@ -531,6 +533,19 @@ class DnaEditor(EditorRegistryParticipant, QWidget):
             self._admin_person_search,
         )
 
+        # --- Replace the match profile combos with searchable combos
+        # (person-picker-search-sort Req 2.1). The attribute names are kept so
+        # all existing code (findData, currentData, setCurrentIndex) works.
+        for combo_name in ("match_profile1_combo", "match_profile2_combo"):
+            old_combo = getattr(self._ui, combo_name)
+            new_combo = SearchComboBox(self._ui.match_form_group)
+            new_combo.setObjectName(combo_name)
+            self._replace_form_field(
+                self._ui.match_form_layout, old_combo, new_combo
+            )
+            old_combo.deleteLater()
+            setattr(self._ui, combo_name, new_combo)
+
         # --- Remove/hide admin_status combo box (Req 4.5)
         self._ui.profile_admin_status_combo.hide()
         self._ui.profile_admin_status_label.hide()
@@ -924,10 +939,20 @@ class DnaEditor(EditorRegistryParticipant, QWidget):
             self._ui.match_profile1_combo,
             self._ui.match_profile2_combo,
         ):
+            previous_id = combo.currentData()
             combo.clear()
-            for profile in self._project_data.dna_profiles:
-                display = profile.kit_name or profile.id
-                combo.addItem(f"{display} ({profile.test_type})", profile.id)
+            labelled = [
+                (_profile_display_label(profile, self._project_data), profile)
+                for profile in self._project_data.dna_profiles
+            ]
+            for label, profile in sort_by_display_text(
+                labelled, lambda pair: pair[0], lambda pair: pair[1].id
+            ):
+                combo.addItem(label, profile.id)
+            if previous_id:
+                idx = combo.findData(previous_id)
+                if idx >= 0:
+                    combo.setCurrentIndex(idx)
 
     def _refresh_match_combos(self) -> None:
         """Refresh all combo boxes that list matches."""

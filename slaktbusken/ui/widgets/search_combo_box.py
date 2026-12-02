@@ -6,11 +6,27 @@ the profile choices of a DNA match.
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Callable, Iterable, Optional, TypeVar
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFocusEvent, QKeyEvent
 from PySide6.QtWidgets import QComboBox, QCompleter, QWidget
+
+from slaktbusken.services.residence_query import swedish_sort_key
+
+T = TypeVar("T")
+
+
+def sort_by_display_text(
+    items: Iterable[T],
+    text_of: Callable[[T], str],
+    id_of: Callable[[T], str],
+) -> list[T]:
+    """Items in Swedish order of their display text, id as tiebreak.
+
+    Returns a new list; the input is not modified.
+    """
+    return sorted(items, key=lambda i: (swedish_sort_key(text_of(i)), id_of(i)))
 
 
 class SearchComboBox(QComboBox):

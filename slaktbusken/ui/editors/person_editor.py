@@ -78,6 +78,7 @@ from slaktbusken.ui.widgets.list_icon_delegate import (
     SOURCE_TITLES_ROLE,
     ListIconDelegate,
 )
+from slaktbusken.ui.widgets.search_combo_box import sort_by_display_text
 from slaktbusken.ui.widgets.research_marker import apply_research_marker
 from slaktbusken.ui.widgets.family_research_panel import FamilyResearchPanel
 from slaktbusken.ui.widgets.research_tab import ResearchTab
@@ -547,11 +548,13 @@ class PersonEditor(EditorRegistryParticipant, QWidget):
         self._parent_person_combo.addItem("", "")  # Placeholder
 
         current_id = self._person.id if self._person else None
-        for person in self._project_data.persons:
-            if person.id == current_id:
-                continue
-            display = self._get_person_display_name(person)
-            self._parent_person_combo.addItem(display, person.id)
+        candidates = [p for p in self._project_data.persons if p.id != current_id]
+        for person in sort_by_display_text(
+            candidates, self._get_person_display_name, lambda p: p.id
+        ):
+            self._parent_person_combo.addItem(
+                self._get_person_display_name(person), person.id
+            )
 
         # Set up completer for searchable filtering
         item_texts = [

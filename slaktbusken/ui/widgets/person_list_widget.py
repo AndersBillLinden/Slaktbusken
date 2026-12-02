@@ -32,6 +32,7 @@ from slaktbusken.ui.person_list_panel import (
     events_by_participant,
     get_person_birth_death_years,
 )
+from slaktbusken.ui.widgets.search_combo_box import sort_by_display_text
 
 
 def _person_display_name(person: Person, events: list[Event] | None = None) -> str:
@@ -174,11 +175,19 @@ class PersonListWidget(QWidget):
         # without events shows plain names exactly as before.
         events = self._project_data.events
         own_events = events_by_participant(events)
-        for person in self._project_data.persons:
-            display = _person_display_name(
-                person, own_events.get(person.id, []) if events else events
+        rows = [
+            (
+                _person_display_name(
+                    person, own_events.get(person.id, []) if events else events
+                ),
+                person.id,
             )
-            self._person_combo.addItem(display, person.id)
+            for person in self._project_data.persons
+        ]
+        for display, person_id in sort_by_display_text(
+            rows, lambda r: r[0], lambda r: r[1]
+        ):
+            self._person_combo.addItem(display, person_id)
 
     def load_for_media_item(self, media_item: MediaItem) -> None:
         """Load current persons from a media item.

@@ -20,6 +20,7 @@ from slaktbusken.model.event import DateValue, Event, Participant
 from slaktbusken.model.person import Name, Person
 from slaktbusken.model.project import ProjectData, ProjectMetadata
 from slaktbusken.ui.editors.event_editor import EventEditor, _LifeYearIndex, is_plausible_parent
+from slaktbusken.ui.widgets.search_combo_box import sort_by_display_text
 from tests.benchmarks.synthetic_project import generate_project
 
 
@@ -113,7 +114,7 @@ def _expected_rows(editor: EventEditor, data: ProjectData) -> list[tuple[str, st
     whose birth year is known, implausible parents are left out.
     """
     child_birth_year = editor._current_placement_child_birth_year()
-    rows = [("", "")]
+    rows = []
     for person in data.persons:
         if child_birth_year is not None:
             birth = editor._year_text_to_int(editor._person_event_year(person.id, "birth"))
@@ -121,7 +122,9 @@ def _expected_rows(editor: EventEditor, data: ProjectData) -> list[tuple[str, st
             if not is_plausible_parent(birth, death, child_birth_year):
                 continue
         rows.append((editor._get_person_display(person.id), person.id))
-    return rows
+    # The picker lists persons in Swedish order, id as tiebreak.
+    rows = sort_by_display_text(rows, lambda r: r[0], lambda r: r[1])
+    return [("", "")] + rows
 
 
 @pytest.fixture
@@ -155,7 +158,7 @@ def test_the_list_is_rebuilt_when_the_project_changes(small_project) -> None:
     )
     editor._refresh_participant_person_combo()
     rows = _combo_rows(editor)
-    assert rows[-1] == ("Ny Person", "person_new")
+    assert ("Ny Person", "person_new") in rows
     assert rows == _expected_rows(editor, small_project)
 
 

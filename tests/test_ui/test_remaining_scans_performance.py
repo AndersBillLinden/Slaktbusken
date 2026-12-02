@@ -31,6 +31,7 @@ from slaktbusken.ui.dialogs.relationship_dialog import RelationshipDialog
 from slaktbusken.ui.dialogs.select_main_person_dialog import SelectMainPersonDialog
 from slaktbusken.ui.person_list_panel import events_by_participant, get_person_birth_death_years
 from slaktbusken.ui.widgets.person_list_widget import PersonListWidget, _person_display_name
+from slaktbusken.ui.widgets.search_combo_box import sort_by_display_text
 from tests.benchmarks.synthetic_project import generate_project
 
 
@@ -121,7 +122,12 @@ def test_photo_person_picker_lists_the_same_names(data: ProjectData) -> None:
     widget = PersonListWidget(data)
     combo = widget._person_combo
     shown = [(combo.itemText(i), combo.itemData(i)) for i in range(1, combo.count())]
-    assert shown == [(_person_display_name(p, data.events), p.id) for p in data.persons]
+    expected = sort_by_display_text(
+        [(_person_display_name(p, data.events), p.id) for p in data.persons],
+        lambda r: r[0],
+        lambda r: r[1],
+    )
+    assert shown == expected
 
 
 # ---------------------------------------------------------------------------

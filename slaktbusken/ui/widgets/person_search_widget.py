@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from slaktbusken.model.person import Person
+from slaktbusken.ui.widgets.search_combo_box import sort_by_display_text
 
 
 def _format_person_name(person: Person) -> str:
@@ -83,9 +84,12 @@ class PersonSearchWidget(QWidget):
     def set_persons(self, persons: list[Person]) -> None:
         """Update the available persons list for search/completion.
 
+        Persons are listed in Swedish order of their display name, id as tiebreak.
+
         Args:
             persons: List of Person objects to populate the completer.
         """
+        persons = sort_by_display_text(persons, _format_person_name, lambda p: p.id)
         self._persons = persons
         self._name_to_id.clear()
 
