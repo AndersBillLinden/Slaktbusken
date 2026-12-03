@@ -10,7 +10,7 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
 
 ## Tasks
 
-- [ ] 1. Qt-free filter model
+- [x] 1. Qt-free filter model
   - [x] 1.1 Add the Swedish filter labels
     - Add the label entries of the design's "Table of final Swedish labels" that have no existing entry to `slaktbusken/ui/swedish_locale.py` (tab titles, option labels, sidebar texts, error messages, "(saknad person)", "(okänd plats)"), reusing existing `EVENT_TYPE_LABELS` and `SEX_LABELS`
     - Keep the model free of Qt: only the label constants are imported by the model, no widget code
@@ -34,19 +34,19 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
   - [x] 1.5 Create shared Hypothesis strategies in `tests/test_model/filter_strategies.py`
     - Composites for `GeneralSettings`, `RelationshipSettings`, `DnaClusterSettings`, `ResearchSettings`, `EventCondition` (including at-capacity lists) and whole `FilterModel` values, with a mutation-sequence strategy (set field, add/remove condition)
     - _Requirements: 25.11_
-  - [~] 1.6 Write property tests for counts and resets
+  - [x] 1.6 Write property tests for counts and resets
     - **Property 1: Neutral state has zero counts, active settings have nonzero counts**
     - **Property 2: Total_Count is the sum of Tab_Counts**
     - **Validates: Requirements 1.2, 1.4, 1.5**
-  - [~] 1.7 Write property tests for reset, clear all and the condition cap
+  - [x] 1.7 Write property tests for reset, clear all and the condition cap
     - **Property 3: Resetting one Active_Condition changes only that condition**
     - **Property 4: Clearing all conditions returns to the Neutral_State**
     - **Property 5: Event_Condition list never exceeds the maximum, and a rejected add changes nothing**
     - **Validates: Requirements 1.3, 1.6, 1.7, 4.12, 5.5, 5.6, 5.7, 5.8, 10.1, 10.2**
-  - [~] 1.8 Write a property test for Edited/Applied separation
+  - [x] 1.8 Write a property test for Edited/Applied separation
     - **Property 8: Edited/Applied separation across OK, Apply and Cancel**
     - **Validates: Requirements 6.1, 6.3, 6.4, 6.5, 6.7, 6.9**
-  - [~] 1.9 Write unit tests for the model
+  - [x] 1.9 Write unit tests for the model
     - Description length never above 100 characters; new Event_Condition is active immediately; `clone()` is independent of the original; removing one condition keeps the others; adding a setting keeps existing values (Requirement 1.10); the module imports no Qt (import-isolation test)
     - _Requirements: 1.10, 10.13, 23.4, 25.7_
 
@@ -94,21 +94,21 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
   - [x] 4.3 Create `events_eval.py` with the Place_Filter and Event_Condition core
     - Place_Filter over `person_events` and the place descendants; Event_Condition type selection (including All_Event_Types), Has/Missing/Multiple counting with distinct event ids, same-event matching, independent AND across conditions
     - _Requirements: 9.5, 9.6, 9.7, 9.10, 10.14, 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 11.9, 11.10, 11.11_
-  - [~] 4.4 Extend `events_eval.py` with the Event_Condition sub-criteria
+  - [x] 4.4 Extend `events_eval.py` with the Event_Condition sub-criteria
     - Date overlap through `date_range`, place option Empty/Has/Missing/Specific (descendants, dangling ids), source option through `event_citations()` across all four contexts, cause of death on the same death event, hidden fields ignored per Condition_Type and event type
     - _Requirements: 12.2, 12.3, 12.4, 12.5, 12.7, 12.8, 12.9, 12.10, 12.14, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.11, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8, 15.4, 15.5, 15.6, 15.7, 15.9, 15.10, 15.11, 15.13_
-  - [~] 4.5 Write property tests for Place_Filter and Event_Condition matching
+  - [x] 4.5 Write property tests for Place_Filter and Event_Condition matching
     - **Property 11: Place_Filter matches the selected place and all its descendants, cycle-safe**
     - **Property 12: Event_Condition requirements are satisfied by one single event**
     - **Property 13: Several active Event_Conditions combine by AND, independently satisfiable**
     - **Validates: Requirements 9.5, 9.7, 9.9, 9.10, 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 11.9, 11.10, 11.11**
-  - [~] 4.6 Write property tests for date, place, source and cause of death
+  - [x] 4.6 Write property tests for date, place, source and cause of death
     - **Property 14: Date range matching follows the overlap rule over Date_Bounds**
     - **Property 15: Event place option matches Empty/Has/Missing/Specific consistently with descendants**
     - **Property 16: Event source option matches event_citations() across all four contexts**
     - **Property 17: Cause of death is evaluated on the same death event as the rest of the condition**
     - **Validates: Requirements 12.2, 12.3, 12.4, 12.5, 12.7, 12.8, 12.9, 12.10, 12.14, 12.15, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.11, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8, 15.4, 15.5, 15.6, 15.7, 15.9, 15.10**
-  - [~] 4.7 Write unit tests for event conditions
+  - [x] 4.7 Write unit tests for event conditions
     - Has, Missing and Multiple; multiple sources on one event; several simultaneous conditions; ignored hidden fields; same-event matching; the marriage example of Requirement 11; the eight searches of Requirement 11.13 expressed only with Event_Conditions; migrated `socken` places found by the Place_Filter
     - _Requirements: 9.10, 11.9, 11.10, 11.13, 25.2, 25.6_
   - [x] 4.8 Create `relationships_eval.py`
@@ -133,7 +133,7 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
     - **Property 21: Research case selector combinations agree with the existing oracle**
     - Add regression tests that run all 36 selector combinations and the no-index case against the existing expectations of `tests/test_ui/test_research_filter.py`
     - **Validates: Requirements 19.2, 19.3, 19.4, 19.10, 25.5**
-  - [~] 4.14 Complete `FilterEvaluator.evaluate()`
+  - [x] 4.14 Complete `FilterEvaluator.evaluate()`
     - Single entry point `evaluate(data, model) -> set[str]`: start from all person ids, intersect tab results in the order General, Events and Places, Relationships, DNA and Clusters, Research Cases, stop early on an empty set
     - Dangling person or place ids return an empty result for that condition without raising; the module imports no Qt and never mutates `ProjectData`
     - _Requirements: 9.11, 17.15, 22.5, 22.6, 23.1, 23.2, 23.4, 23.8_
@@ -179,7 +179,7 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
     - Date input errors, place and person selector placeholders, unresolved indication, candidate restriction; the place selector in the event editor, residence editor and residents dialog and `PersonSearchWidget` users behave unchanged
     - _Requirements: 12.11, 12.12, 18.5, 23.7, 23.8, 25.11_
 
-- [ ] 8. Tab widgets
+- [x] 8. Tab widgets
   - [x] 8.1 Create `GeneralTab` in `general_tab.py`
     - Fields Förnamn, Efternamn, Födelseefternamn, Kön (Alla, Man, Kvinna, Annat, Okänt), Titel, Yrke, Anteckningar with the length limits; reads and writes `GeneralSettings`; emits a change signal; can focus the field named by an `ActiveCondition` focus hint
     - _Requirements: 7.1, 7.5, 7.7, 8.1, 8.3, 8.8, 8.9, 23.5_
@@ -199,7 +199,7 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
   - [x] 8.6 Write GUI tests for `GeneralTab`
     - Fields write to the model, whitespace-only text stays neutral, gender options, focus hint
     - _Requirements: 7.1, 7.7, 25.1_
-  - [~] 8.7 Write GUI tests for `EventsPlacesTab`
+  - [x] 8.7 Write GUI tests for `EventsPlacesTab`
     - Add and remove conditions, the cap and tooltip at 20, field visibility per Condition_Type and event type, hidden values retained, unresolved place indication, invalid range inputs
     - _Requirements: 10.1, 10.2, 10.5, 10.6, 10.7, 13.1, 15.1, 15.13, 25.7_
   - [x] 8.8 Write GUI tests for `RelationshipsTab` and `DnaClustersTab`
@@ -209,18 +209,18 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
     - Enable/disable and tooltip behavior, reset to the first option on "Saknar forskningsärenden", options and labels unchanged, following the `TestDialog` pattern in `tests/test_ui/test_research_filter.py`
     - _Requirements: 19.1, 19.5, 19.6, 19.9, 25.5_
 
-- [ ] 9. Sidebar
+- [x] 9. Sidebar
   - [x] 9.1 Create `Sidebar` in `sidebar.py`
     - Heading "Aktiva filter (N)", one entry per `ActiveCondition` with description and a remove button (tooltip "Ta bort detta villkor"), the note "Alla villkor kombineras med OCH" while at least one entry is listed, the "Rensa alla filter" link; clicking an entry emits the tab and focus hint; remove calls the entry's reset closure; clear all calls `reset_all`; entries of a missing person or place show the unresolved indication
     - An entry whose condition no longer exists is removed without changing the shown tab or the Edited_State
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.12, 5.1, 5.5, 5.6, 5.7, 5.8, 5.10, 9.11, 17.15_
-  - [~] 9.2 Write property test and GUI tests for the Sidebar
+  - [x] 9.2 Write property test and GUI tests for the Sidebar
     - **Property 6: Sidebar entries mirror Active_Conditions and stay within length**
     - Add GUI tests for heading, entries, remove, clear all, the AND note, and the stale-entry case
     - **Validates: Requirements 4.2, 4.3, 4.4, 4.12, 5.5, 5.8, 5.10, 25.7**
 
 - [ ] 10. Filter dialog
-  - [~] 10.1 Create the new `FilterDialog` shell in `filter_dialog/filter_dialog.py`
+  - [x] 10.1 Create the new `FilterDialog` shell in `filter_dialog/filter_dialog.py`
     - Five tabs in the order Allmänt, Händelser och platser, Släktskap, DNA och Kluster, Forskningsärenden, labels with "{label} ({N})" only when N is above zero, updated on every change; Sidebar beside the tabs in a splitter; minimum size 640 by 480; scrollable tab content and an independently scrollable Sidebar; first shown on the General tab
     - Sidebar click opens the tab and focuses the field; switching tabs keeps all settings; the old `legacy_filter_dialog.py` is still in place until task 13.5
     - _Requirements: 2.1, 2.11, 3.1, 3.2, 3.3, 3.12, 5.1, 5.2, 23.5_
