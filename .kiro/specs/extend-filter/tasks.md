@@ -246,7 +246,7 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
 - [~] 11. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 12. PersonListPanel and main window integration
+- [x] 12. PersonListPanel and main window integration
   - [x] 12.1 Integrate the evaluator and the new dialog in `PersonListPanel`
     - Replace `apply_filter(FilterCriteria)` with `apply_filter_model(FilterModel)`; `_recompute_filtered_ids()` calls `FilterEvaluator.evaluate` on the live `ProjectData`; derive `_filtered_list` from the result and `_display_list`; re-evaluate exactly once per apply, view switch and data change; connect the new `filter_applied` signal
     - Filter button text "Filter... ✓" while the Applied_State has at least one Active_Condition, "Filter..." otherwise, no count; the person counter, the "Visa filtrerade"/"Visa alla" toggle and the "Filtrera på DNA-träffar" and "Filtrera källans personer" actions stay unchanged and independent of the `FilterModel`; lineage dots unchanged
@@ -254,7 +254,7 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
   - [x] 12.2 Update the remaining call sites of the old dialog and signal
     - Search the repository for users of `FilterDialog`, `filter_applied`, `FilterCriteria` and `apply_filter`; switch the application code to the new dialog and signal payload
     - _Requirements: 21.7, 23.6, 23.7_
-  - [~] 12.3 Write integration tests for the person list
+  - [x] 12.3 Write integration tests for the person list
     - Button text with and without an active filter, counter formats in both views, toggle texts, no clear-all button, an evaluation spy showing one evaluation per apply, switch and data change and zero while editing, filtering on unsaved data after an edit, the person-id filters unchanged next to an applied `FilterModel`
     - _Requirements: 20.2, 20.3, 20.4, 20.5, 20.8, 20.9, 20.10, 22.1, 22.2, 22.3, 22.4, 25.8, 25.9_
 
@@ -268,10 +268,10 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
   - [x] 13.3 Migrate `tests/test_ui/test_personlista_enhancements_properties.py`
     - Re-express the given-name, surname and cluster-substring properties against `FilterModel` and `FilterEvaluator`, keeping the same asserted behavior
     - _Requirements: 18.14, 21.2, 21.5, 21.6_
-  - [~] 13.4 Migrate any other tests found by the repository-wide search of task 12.2
+  - [x] 13.4 Migrate any other tests found by the repository-wide search of task 12.2
     - Move assertions on `FilterCriteria` fields to `FilterModel` fields; no test outside the design's table changes behavior
     - _Requirements: 21.5, 21.6, 21.7_
-  - [~] 13.5 Remove the old APIs
+  - [-] 13.5 Remove the old APIs
     - Before deleting, freeze the Property 22 oracle: copy the preserved Title, Given names, Surname and Occupation matching of `filter_persons` into a test-local reference function, and confirm in the same run that it agrees with `filter_persons`
     - Remove `FilterCriteria`, `filter_persons`, `_year_in_range` and the parish helpers `get_parish_place_ids`/`get_person_parish_names` (after a repository-wide search shows no other user), and delete `legacy_filter_dialog.py` together with its re-export in `filter_dialog/__init__.py`; keep `build_person_display_list` and `PersonDisplayInfo` unchanged
     - _Requirements: 9.1, 21.3, 21.7, 23.7_

@@ -33,12 +33,9 @@ from slaktbusken.model.filtering.research_eval import filter_research
 from slaktbusken.model.person import Name, Person
 from slaktbusken.model.place import Place
 from slaktbusken.model.project import ProjectData
-from slaktbusken.ui.person_list_panel import (
-    FilterCriteria,
-    build_person_display_list,
-    filter_persons,
-)
+from slaktbusken.ui.person_list_panel import build_person_display_list
 from tests.test_model.filter_strategies import filter_models
+from tests.test_model.legacy_filter_oracle import FilterCriteria, filter_persons
 
 PERSONS = [f"p{i}" for i in range(6)]
 PLACES = [f"pl{i}" for i in range(5)]

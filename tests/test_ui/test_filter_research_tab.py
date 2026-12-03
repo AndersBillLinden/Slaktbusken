@@ -10,12 +10,25 @@ import pytest
 from PySide6.QtWidgets import QApplication
 
 from slaktbusken.model.filtering.filter_model import ResearchSettings
-from slaktbusken.ui.dialogs.filter_dialog.legacy_filter_dialog import (
-    RESEARCH_ACTION_OPTIONS,
-    RESEARCH_EXISTENCE_OPTIONS,
-    RESEARCH_STATUS_OPTIONS,
-)
 from slaktbusken.ui.dialogs.filter_dialog.research_cases_tab import ResearchCasesTab
+
+# Frozen copy of the option lists of the pre-0.4.0 filter dialog (key, label).
+RESEARCH_EXISTENCE_OPTIONS = [
+    ("all", "Alla personer"),
+    ("has", "Har forskningsärenden"),
+    ("none", "Saknar forskningsärenden"),
+]
+RESEARCH_STATUS_OPTIONS = [
+    ("all", "Alla statusar"),
+    ("open", "Minst ett ej avslutat ärende"),
+    ("closed_only", "Enbart avslutade ärenden"),
+]
+RESEARCH_ACTION_OPTIONS = [
+    ("all", "Alla åtgärder"),
+    ("pending", "Minst en ej genomförd åtgärd"),
+    ("completed", "Minst en genomförd åtgärd"),
+    ("none", "Inga forskningsåtgärder"),
+]
 
 TIP = "Gäller inte personer som saknar forskningsärenden."
 

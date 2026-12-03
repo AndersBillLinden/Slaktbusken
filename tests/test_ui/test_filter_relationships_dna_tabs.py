@@ -9,7 +9,8 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import Qt, QStringListModel
+from PySide6.QtWidgets import QApplication, QCompleter
 
 from slaktbusken.model.filtering.filter_model import (
     DnaClusterSettings,
@@ -22,7 +23,6 @@ from slaktbusken.ui.dialogs.filter_dialog.dna_clusters_tab import (
     CLUSTER_MAX_LENGTH,
     DnaClustersTab,
 )
-from slaktbusken.ui.dialogs.filter_dialog.legacy_filter_dialog import FilterDialog
 from slaktbusken.ui.dialogs.filter_dialog.relationships_tab import RelationshipsTab
 
 COMBOS = ("biological_parents", "children", "partners", "siblings")
@@ -52,6 +52,15 @@ def _pick(selector, person_id: str) -> None:
     """Simulate choosing a person from the completer popup."""
     name = next(n for n, i in selector._search._name_to_id.items() if i == person_id)
     selector._search._on_completer_activated(name)
+
+
+def _legacy_cluster_completer(names: list[str]) -> QCompleter:
+    """Frozen copy of the pre-0.4.0 filter dialog's cluster completer setup."""
+    completer = QCompleter([])
+    completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+    completer.setFilterMode(Qt.MatchFlag.MatchContains)
+    completer.setModel(QStringListModel(names, completer))
+    return completer
 
 
 def _completions(completer, prefix: str) -> list[str]:
@@ -287,11 +296,10 @@ class TestClusterAutocomplete:
 
     @pytest.mark.parametrize("prefix", ["kluster", "KLUSTER", "am", "x", "zzz", ""])
     def test_suggestions_equal_legacy(self, dna, prefix):
-        legacy = FilterDialog()
-        legacy.set_available_clusters(list(self.NAMES))
+        legacy = _legacy_cluster_completer(list(self.NAMES))
         dna.set_cluster_names(list(self.NAMES))
         new = _completions(dna._cluster_completer, prefix)
-        old = _completions(legacy._cluster_completer, prefix)
+        old = _completions(legacy, prefix)
         assert new == old
         if prefix == "kluster":
             assert set(new) == {"Alfa Kluster", "Beta klusterX", "kluster delta"}
@@ -303,10 +311,9 @@ class TestClusterAutocomplete:
         assert _completions(dna._cluster_completer, "två") == ["Två"]
 
     def test_completer_settings_match_legacy(self, dna):
-        legacy = FilterDialog()
-        a, b = dna._cluster_completer, legacy._cluster_completer
-        assert a.caseSensitivity() == b.caseSensitivity()
-        assert a.filterMode() == b.filterMode()
+        a = dna._cluster_completer
+        assert a.caseSensitivity() == Qt.CaseSensitivity.CaseInsensitive
+        assert a.filterMode() == Qt.MatchFlag.MatchContains
 
 
 class TestDnaFocus:

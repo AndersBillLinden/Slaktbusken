@@ -189,11 +189,10 @@ def test_cluster_filter_case_insensitive_substring() -> None:
 
 def test_cluster_filter_matches_old_filter_persons() -> None:
     from slaktbusken.ui.person_list_panel import (
-        FilterCriteria,
         PersonDisplayInfo,
-        filter_persons,
         get_person_cluster_names,
     )
+    from tests.test_model.legacy_filter_oracle import FilterCriteria, filter_persons
 
     data = _project(["a", "b", "c", "d", "e"], clusters=_clusters())
     infos = [

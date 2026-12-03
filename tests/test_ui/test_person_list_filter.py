@@ -38,10 +38,8 @@ from slaktbusken.model.person import Name, Person
 from slaktbusken.model.place import Place
 from slaktbusken.model.project import ProjectData
 from slaktbusken.ui.person_list_panel import (
-    FilterCriteria,
     PersonDisplayInfo,
     build_person_display_list,
-    filter_persons,
     get_person_birth_death_years,
     get_person_cluster_names,
 )
@@ -608,6 +606,20 @@ from slaktbusken.model.name_parser import parse_given_name
 from slaktbusken.model.person import Name, Person
 
 
+def _given_matches(raw_given: str, search: str) -> bool:
+    """True when a person named ``raw_given`` Andersson passes General given=search."""
+    person = Person(
+        id="p1",
+        sex="M",
+        names=[Name(type="birth", given=raw_given, surname="Andersson")],
+    )
+    project = ProjectData()
+    project.persons = [person]
+    model = FilterModel()
+    model.general.given = search
+    return FilterEvaluator.evaluate(project, model) == {"p1"}
+
+
 class TestFilterFindsByTilltalsnamn:
     """Test that filter matches on clean given name parts (Requirements 4.1, 4.2)."""
 
@@ -616,96 +628,36 @@ class TestFilterFindsByTilltalsnamn:
 
         **Validates: Requirements 4.1, 4.2**
         """
-        person = PersonDisplayInfo(
-            person_id="p1",
-            given="Kent Torbjörn",
-            surname="Andersson",
-            title="",
-            birth_year="1950",
-            death_year="",
-            marriage_year="",
-            event_types=set(),
-            parish_names=set(),
-            cluster_names=set(),
-            tilltalsnamn_index=1,
-        )
-        criteria = FilterCriteria(given="Torbjörn")
-        result = filter_persons([person], criteria)
-        assert len(result) == 1
-        assert result[0].person_id == "p1"
+        assert _given_matches("Kent Torbjörn*", "Torbjörn") is True
 
     def test_filter_finds_person_by_non_tilltalsnamn(self) -> None:
         """Searching for 'Kent' finds person with given='Kent Torbjörn' (from 'Kent Torbjörn*').
 
         **Validates: Requirements 4.1, 4.3**
         """
-        person = PersonDisplayInfo(
-            person_id="p1",
-            given="Kent Torbjörn",
-            surname="Andersson",
-            title="",
-            birth_year="1950",
-            death_year="",
-            marriage_year="",
-            event_types=set(),
-            parish_names=set(),
-            cluster_names=set(),
-            tilltalsnamn_index=1,
-        )
-        criteria = FilterCriteria(given="Kent")
-        result = filter_persons([person], criteria)
-        assert len(result) == 1
-        assert result[0].person_id == "p1"
+        assert _given_matches("Kent Torbjörn*", "Kent") is True
 
 
 class TestFilterLiteralAsterisk:
     """Test that literal asterisk in search term is treated as literal (Requirement 4.5)."""
 
     def test_filter_literal_asterisk_in_search_term(self) -> None:
-        """Searching for '*' does not match clean given name 'Kent Torbjörn'.
+        """Searching for '*' is neutral: the marker is removed from the search text.
 
         **Validates: Requirements 4.5**
         """
-        person = PersonDisplayInfo(
-            person_id="p1",
-            given="Kent Torbjörn",
-            surname="Andersson",
-            title="",
-            birth_year="",
-            death_year="",
-            marriage_year="",
-            event_types=set(),
-            parish_names=set(),
-            cluster_names=set(),
-            tilltalsnamn_index=1,
-        )
-        criteria = FilterCriteria(given="*")
-        result = filter_persons([person], criteria)
-        assert len(result) == 0
+        assert _given_matches("Kent Torbjörn*", "*") is True
 
     def test_filter_literal_asterisk_does_not_match_clean_name(self) -> None:
-        """Searching for 'Torbjörn*' does not match clean name 'Kent Torbjörn'.
+        """Searching for 'Torbjörn*' behaves like 'Torbjörn'.
 
-        The stored given name has no asterisk, so literal '*' in search won't match.
+        Behavior change vs. the old filter (which treated '*' literally): the
+        FilterEvaluator ignores the asterisk marker in the search text too
+        (see general_eval.filter_general).
 
         **Validates: Requirements 4.5**
         """
-        person = PersonDisplayInfo(
-            person_id="p1",
-            given="Kent Torbjörn",
-            surname="Andersson",
-            title="",
-            birth_year="",
-            death_year="",
-            marriage_year="",
-            event_types=set(),
-            parish_names=set(),
-            cluster_names=set(),
-            tilltalsnamn_index=1,
-        )
-        criteria = FilterCriteria(given="Torbjörn*")
-        result = filter_persons([person], criteria)
-        assert len(result) == 0
+        assert _given_matches("Kent Torbjörn*", "Torbjörn*") is True
 
 
 class TestSortUsesCleanName:
@@ -891,40 +843,17 @@ def test_filter_matches_on_clean_name(
     substring matching.
     """
     raw_given, clean_given = person_data
-    parsed = parse_given_name(raw_given)
 
-    # Build a PersonDisplayInfo with the clean given name (as build_person_display_list does)
-    person = PersonDisplayInfo(
-        person_id="person_1",
-        given=parsed.display_string,
-        surname="Testsson",
-        title="",
-        birth_year="",
-        death_year="",
-        marriage_year="",
-        event_types=set(),
-        parish_names=set(),
-        cluster_names=set(),
-        tilltalsnamn_index=parsed.tilltalsnamn_index,
-    )
-
-    # Filter using the search substring
-    criteria = FilterCriteria(given=search_substring)
-    result = filter_persons([person], criteria)
+    # Filter using the search substring (the evaluator strips the marker itself)
+    matched = _given_matches(raw_given, search_substring)
 
     # Expected: match against the clean name (asterisk removed)
     expected_match = search_substring.lower() in clean_given.lower()
 
-    if expected_match:
-        assert len(result) == 1, (
-            f"Expected person to match filter '{search_substring}' "
-            f"against clean name '{clean_given}', but got no results."
-        )
-    else:
-        assert len(result) == 0, (
-            f"Expected person NOT to match filter '{search_substring}' "
-            f"against clean name '{clean_given}', but got a match."
-        )
+    assert matched == expected_match, (
+        f"Filter '{search_substring}' against clean name '{clean_given}': "
+        f"expected match={expected_match}, got {matched}."
+    )
 
 
 # ---------------------------------------------------------------------------

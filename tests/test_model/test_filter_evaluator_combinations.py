@@ -331,11 +331,8 @@ def test_evaluation_leaves_project_data_unchanged(project: ProjectData) -> None:
 
 
 def _old_filter(data: ProjectData, **criteria) -> set[str]:
-    from slaktbusken.ui.person_list_panel import (
-        FilterCriteria,
-        build_person_display_list,
-        filter_persons,
-    )
+    from slaktbusken.ui.person_list_panel import build_person_display_list
+    from tests.test_model.legacy_filter_oracle import FilterCriteria, filter_persons
 
     display = build_person_display_list(data.persons, data.events, data.places, data.families)
     return {p.person_id for p in filter_persons(display, FilterCriteria(**criteria))}
