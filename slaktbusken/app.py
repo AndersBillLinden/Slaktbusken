@@ -2820,6 +2820,7 @@ class Application:
             panel.set_project_data(None)
             # Clear the person list when no project is open
             self.main_window.person_list_panel._display_list = []
+            self.main_window.person_list_panel.reset_filter_model()
             self.main_window.person_list_panel._apply_current_view()
 
 

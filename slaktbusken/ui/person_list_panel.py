@@ -46,6 +46,8 @@ from slaktbusken.model.place import Place
 from slaktbusken.model.residence import ResidenceFact
 from slaktbusken.model.dna import DnaCluster, DnaCompany, DnaProfile
 from slaktbusken.model.media import MediaItem
+from slaktbusken.model.filtering.filter_evaluator import FilterEvaluator
+from slaktbusken.model.filtering.filter_model import FilterModel
 from slaktbusken.model.filtering.research_eval import matches_research
 from slaktbusken.model.research_case import is_pending
 from slaktbusken.services.candidate_index import (
@@ -1470,7 +1472,7 @@ class PersonListPanel(QWidget):
         self._app = app
         self._display_list: list[PersonDisplayInfo] = []
         self._filtered_list: list[PersonDisplayInfo] = []
-        self._current_criteria: FilterCriteria = FilterCriteria()
+        self._applied_filter_model: FilterModel = FilterModel()
         self._showing_filtered = False
         self._filter_dialog: Optional[object] = None
         self._ancestor_ids: set[str] = set()
@@ -1914,27 +1916,45 @@ class PersonListPanel(QWidget):
         finally:
             self._refreshing = False
 
-    def apply_filter(self, criteria: FilterCriteria) -> None:
-        """Apply filter criteria from the FilterDialog.
+    def apply_filter_model(self, model: FilterModel) -> None:
+        """Apply the filter model from the FilterDialog (Applied_State).
 
         Automatically switches to filtered view so the user immediately
-        sees the filter results.
+        sees the filter results. The evaluator runs exactly once.
 
         Args:
-            criteria: The filter criteria to apply.
+            model: The applied filter model.
         """
-        self._current_criteria = criteria
-        self._filtered_list = filter_persons(
-            self._display_list,
-            criteria,
-            self._get_all_persons_names(),
-            self._build_research_index(),
-        )
-        # Automatically switch to filtered view
+        self._applied_filter_model = model
+        self._update_filter_button_text()
         if not self._showing_filtered:
+            # Toggling evaluates and rebuilds the list.
             self._toggle_button.setChecked(True)
         else:
-            self._update_list_widget()
+            self._refreshing = True
+            try:
+                self._apply_current_view()
+            finally:
+                self._refreshing = False
+
+    def _recompute_filtered_ids(self) -> set[str]:
+        """Evaluate the applied filter model against the live project data."""
+        data = self._app.project_service.data
+        if data is None:
+            return set()
+        return FilterEvaluator.evaluate(data, self._applied_filter_model)
+
+    def reset_filter_model(self) -> None:
+        """Forget the applied filter (project closed): Neutral_State, no evaluation."""
+        self._applied_filter_model = FilterModel()
+        self._update_filter_button_text()
+        if self._filter_dialog is not None:
+            self._filter_dialog.set_applied_model(FilterModel())
+
+    def _update_filter_button_text(self) -> None:
+        """Show a check mark on the filter button while a filter is active."""
+        active = self._applied_filter_model.total_count() > 0
+        self._filter_button.setText("Filter... ✓" if active else "Filter...")
 
     def apply_dna_match_filter(self, person_ids: set[str], select_person_id: str | None = None) -> None:
         """Filter the person list to the DNA-match persons (see apply_person_id_filter)."""
@@ -2077,35 +2097,37 @@ class PersonListPanel(QWidget):
 
     def _on_filter_button_clicked(self) -> None:
         """Open the FilterDialog (non-modal)."""
-        from slaktbusken.ui.dialogs.filter_dialog import FilterDialog
+        from slaktbusken.ui.dialogs.filter_dialog.filter_dialog import FilterDialog
 
         if self._filter_dialog is None:
-            self._filter_dialog = FilterDialog(self)
-            self._filter_dialog.filter_applied.connect(self.apply_filter)
-        # Update available cluster names for autocomplete
-        self._update_cluster_completions()
+            # The splitter state lives in the app settings and is written to
+            # disk when the program closes, like the comparison window's.
+            self._filter_dialog = FilterDialog(
+                self,
+                state_store=lambda: self._app.app_settings_service._settings.filter_dialog_state,
+            )
+            self._filter_dialog.filter_applied.connect(self.apply_filter_model)
+        # Start from the Applied_State (a clone, so the dialog's Edited_State
+        # never aliases the panel's model).
+        if not self._filter_dialog.isVisible():
+            self._filter_dialog.set_applied_model(self._applied_filter_model.clone())
+        self._feed_dialog_project_data()
         self._filter_dialog.show()
         self._filter_dialog.raise_()
         self._filter_dialog.activateWindow()
 
-    def _update_cluster_completions(self) -> None:
-        """Feed available cluster names to the FilterDialog autocomplete."""
-        if self._filter_dialog is None:
-            return
-        data = self._app.project_service.data
-        dna_clusters = data.dna_clusters if hasattr(data, "dna_clusters") else []
-        cluster_names = sorted({c.name for c in dna_clusters if c.name})
-        self._filter_dialog.set_available_clusters(cluster_names)
+    def _feed_dialog_project_data(self) -> None:
+        """Pass the live project data to the filter dialog."""
+        if self._filter_dialog is not None:
+            self._filter_dialog.set_project_data(self._app.project_service.data)
 
     def _apply_current_view(self) -> None:
         """Update the list widget based on the current toggle state."""
         if self._showing_filtered:
-            self._filtered_list = filter_persons(
-                self._display_list,
-                self._current_criteria,
-                self._get_all_persons_names(),
-                self._build_research_index(),
-            )
+            matching_ids = self._recompute_filtered_ids()
+            self._filtered_list = [
+                p for p in self._display_list if p.person_id in matching_ids
+            ]
             self._update_list_widget()
         else:
             self._filtered_list = list(self._display_list)

@@ -6,8 +6,9 @@ are read from the model each time the titles are refreshed (no cached copies).
 
 from __future__ import annotations
 
+import logging
 import sys
-from typing import Optional
+from typing import Callable, Optional
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -37,6 +38,8 @@ from slaktbusken.model.filtering.splitter_state import (
     DEFAULT_SPLITTER_SIZES,
     MIN_SIDEBAR_WIDTH,
     MIN_TAB_PANE_WIDTH,
+    restore_splitter_sizes,
+    save_splitter_sizes,
 )
 from slaktbusken.ui.dialogs.filter_dialog.dna_clusters_tab import DnaClustersTab
 from slaktbusken.ui.dialogs.filter_dialog.events_places_tab import EventsPlacesTab
@@ -44,6 +47,10 @@ from slaktbusken.ui.dialogs.filter_dialog.general_tab import GeneralTab
 from slaktbusken.ui.dialogs.filter_dialog.relationships_tab import RelationshipsTab
 from slaktbusken.ui.dialogs.filter_dialog.research_cases_tab import ResearchCasesTab
 from slaktbusken.ui.dialogs.filter_dialog.sidebar import Sidebar
+from slaktbusken.ui.dialogs.filter_dialog.widgets.place_selector import (
+    format_place_hierarchy,
+)
+from slaktbusken.ui.widgets.person_search_widget import _format_person_name
 from slaktbusken.ui.swedish_locale import (
     FILTER_BUTTON_APPLY,
     FILTER_BUTTON_CANCEL,
@@ -56,6 +63,8 @@ from slaktbusken.ui.swedish_locale import (
     FILTER_TAB_RESEARCH,
     FILTER_TAB_WITH_COUNT,
 )
+
+logger = logging.getLogger(__name__)
 
 MINIMUM_DIALOG_SIZE = (640, 480)
 FILTER_DIALOG_TITLE = "Filter"
@@ -78,8 +87,13 @@ class FilterDialog(QDialog):
         self,
         parent: Optional[QWidget] = None,
         pair: Optional[FilterStatePair] = None,
+        state_store: Optional[Callable[[], dict[str, dict]]] = None,
     ) -> None:
         super().__init__(parent)
+        # Zero-arg callable returning AppSettings.filter_dialog_state (same
+        # pattern as the comparison window); None means nothing is persisted.
+        self._state_store = state_store
+        self._splitter_restored = False
         self.setMinimumSize(*MINIMUM_DIALOG_SIZE)
         self._pair = pair if pair is not None else FilterStatePair()
         edited = self._pair.edited
@@ -138,6 +152,43 @@ class FilterDialog(QDialog):
         self._tab_widget.setCurrentIndex(0)
         self._update_tab_titles()
 
+    # -- remembered splitter state ------------------------------------------
+    # Position and size are handled by WindowGeometryKeeper (keyed by class
+    # name "FilterDialog"; it restores before showEvent and records on every
+    # hide, including Cancel/Esc/close).
+
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt API
+        super().showEvent(event)
+        if not self._splitter_restored:
+            self._splitter_restored = True
+            self._restore_saved_state()
+
+    def hideEvent(self, event) -> None:  # noqa: N802 - Qt API
+        super().hideEvent(event)
+        if self._splitter_restored:
+            self._save_state()
+
+    def _restore_saved_state(self) -> None:
+        """Apply the stored splitter sizes; default split if missing/invalid."""
+        state: object = None
+        if self._state_store is not None:
+            try:
+                state = self._state_store().get(type(self).__name__)
+            except Exception:  # noqa: BLE001 - a bad store must not stop opening
+                logger.exception("Kunde inte läsa filterdialogens läge.")
+        self._splitter.setSizes(list(restore_splitter_sizes(state)))
+
+    def _save_state(self) -> None:
+        """Record the splitter sizes; never raises."""
+        if self._state_store is None:
+            return
+        try:
+            entry = save_splitter_sizes(self._splitter.sizes())
+            if entry:
+                self._state_store()[type(self).__name__] = entry
+        except Exception:  # noqa: BLE001 - never break closing a window
+            logger.exception("Kunde inte spara filterdialogens läge.")
+
     # -- model binding ------------------------------------------------------
 
     def _bind_edited(self) -> None:
@@ -159,6 +210,44 @@ class FilterDialog(QDialog):
             if count > 0:
                 label = FILTER_TAB_WITH_COUNT.format(label=label, count=count)
             self._tab_widget.setTabText(index, label)
+
+    # -- project data -------------------------------------------------------
+
+    def set_project_data(self, data) -> None:
+        """Refresh places, persons and cluster names from ``data``.
+
+        Selected ids in the edited state are not changed; unresolved ids keep
+        their "(okänd plats)"/"(saknad person)" indication. Safe to call
+        repeatedly and with an empty project.
+        """
+        persons = list(getattr(data, "persons", None) or [])
+        places = list(getattr(data, "places", None) or [])
+        profiles = list(getattr(data, "dna_profiles", None) or [])
+        clusters = list(getattr(data, "dna_clusters", None) or [])
+
+        profile_person_ids = {p.person_id for p in profiles}
+        cluster_names = sorted(
+            {c.name for c in clusters if getattr(c, "name", "")}, key=str.casefold
+        )
+        persons_by_id = {p.id: p for p in persons}
+        places_by_id = {p.id: p for p in places}
+
+        self._tabs[TAB_EVENTS_PLACES].set_places(places)  # type: ignore[attr-defined]
+        self._tabs[TAB_RELATIONSHIPS].set_persons(persons)  # type: ignore[attr-defined]
+        self._tabs[TAB_DNA_CLUSTERS].set_persons(persons, profile_person_ids)  # type: ignore[attr-defined]
+        self._tabs[TAB_DNA_CLUSTERS].set_cluster_names(cluster_names)  # type: ignore[attr-defined]
+
+        def resolve(value: str) -> Optional[str]:
+            person = persons_by_id.get(value)
+            if person is not None:
+                return _format_person_name(person)
+            place = places_by_id.get(value)
+            if place is not None:
+                return format_place_hierarchy(place, places_by_id)
+            return None
+
+        self._sidebar.set_name_resolver(resolve)
+        self._sidebar.refresh()
 
     # -- slots --------------------------------------------------------------
 

@@ -227,19 +227,19 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
   - [x] 10.2 Add OK, Apply, Cancel, validation and error handling
     - Buttons Avbryt, Verkställ, OK; `filter_applied = Signal(FilterModel)`; delegate to `FilterStatePair`; validate every Event_Condition date range before copying; show the approved Swedish messages and keep the dialog open without changing Edited or Applied on a validation or evaluation failure ("Filtret kunde inte tillämpas."); `closeEvent` behaves as Cancel; zero evaluations while editing
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.9, 6.15, 12.11, 12.12, 22.4_
-  - [~] 10.3 Wire geometry and splitter persistence
+  - [x] 10.3 Wire geometry and splitter persistence
     - Restore the recorded position and size through `window_geometry`, restore the splitter sizes from `filter_dialog_state` with silent fallback to the default split, record both on hide and on Cancel
     - _Requirements: 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11_
-  - [~] 10.4 Add `set_project_data()`
+  - [x] 10.4 Add `set_project_data()`
     - Refresh the place and person selector option lists when the dialog is shown after a data change, without touching the selected ids in the Edited_State; unresolved ids keep their indication and every control stays enabled
     - _Requirements: 23.8_
   - [x] 10.5 Write GUI tests for the dialog layout and Sidebar interaction
     - Five tabs in order, tab label counts, the Sidebar outside the tab content, constant dialog size across tabs, scrollable areas, first shown on the General tab, a Sidebar click shows the tab and focuses the field within 200 ms, a stale entry is removed without changing the tab
     - _Requirements: 2.1, 2.11, 3.2, 3.3, 3.12, 5.1, 5.10, 25.7_
-  - [~] 10.6 Write GUI tests for apply and cancel
+  - [x] 10.6 Write GUI tests for apply and cancel
     - Edits leave the displayed list unchanged until applied; OK closes and emits; Apply emits and stays open; Cancel discards; the close button acts as Cancel; Cancel after Apply restores the Applied_State; clear all; invalid date range, unreadable date and an evaluator exception each leave the dialog open and both states unchanged
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.9, 6.15, 25.8_
-  - [~] 10.7 Write GUI tests for geometry and splitter persistence
+  - [x] 10.7 Write GUI tests for geometry and splitter persistence
     - Position and size restored, split saved and restored, both kept after Cancel, fallback to the default split on missing or invalid stored values
     - _Requirements: 3.4, 3.5, 3.6, 3.7, 3.8, 25.7_
 
@@ -247,11 +247,11 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 12. PersonListPanel and main window integration
-  - [~] 12.1 Integrate the evaluator and the new dialog in `PersonListPanel`
+  - [x] 12.1 Integrate the evaluator and the new dialog in `PersonListPanel`
     - Replace `apply_filter(FilterCriteria)` with `apply_filter_model(FilterModel)`; `_recompute_filtered_ids()` calls `FilterEvaluator.evaluate` on the live `ProjectData`; derive `_filtered_list` from the result and `_display_list`; re-evaluate exactly once per apply, view switch and data change; connect the new `filter_applied` signal
     - Filter button text "Filter... ✓" while the Applied_State has at least one Active_Condition, "Filter..." otherwise, no count; the person counter, the "Visa filtrerade"/"Visa alla" toggle and the "Filtrera på DNA-träffar" and "Filtrera källans personer" actions stay unchanged and independent of the `FilterModel`; lineage dots unchanged
     - _Requirements: 6.8, 20.1, 20.2, 20.3, 20.4, 20.5, 20.6, 20.7, 20.8, 20.9, 20.10, 20.11, 20.12, 22.1, 22.2, 22.3_
-  - [~] 12.2 Update the remaining call sites of the old dialog and signal
+  - [x] 12.2 Update the remaining call sites of the old dialog and signal
     - Search the repository for users of `FilterDialog`, `filter_applied`, `FilterCriteria` and `apply_filter`; switch the application code to the new dialog and signal payload
     - _Requirements: 21.7, 23.6, 23.7_
   - [~] 12.3 Write integration tests for the person list
@@ -262,7 +262,7 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
   - [x] 13.1 Migrate `tests/test_ui/test_person_list_filter.py`
     - Rewrite `test_filter_persons_matches_all_criteria`, `test_empty_filter_returns_all`, `test_filter_result_is_subset`, `test_title_filter_is_case_insensitive`, `test_event_type_filter` and `test_year_in_range_consistency` against `FilterModel` and `FilterEvaluator` (the title case-insensitivity test is covered through Property 22 coverage); replace `test_parish_filter_includes_sub_place_events`, `test_person_parish_filter_through_event_hierarchy` and the `get_parish_place_ids`/`get_person_parish_names` assertions with id-based Place_Filter tests; leave every other test in the file unchanged
     - _Requirements: 21.5, 21.6, 25.1, 25.2_
-  - [~] 13.2 Migrate `tests/test_ui/test_research_filter.py`
+  - [x] 13.2 Migrate `tests/test_ui/test_research_filter.py`
     - Rewrite the `_run()` helper to build a `FilterModel` with only research fields and call `FilterEvaluator.evaluate`; update `TestDialog::test_selection_reaches_criteria_and_clear_resets` and `TestDialog::test_none_disables_and_resets_the_dependent_filters` to the `ResearchCasesTab` widget path and the `FilterModel` signal payload; `TestExistence`, `TestStatus`, `TestActions`, `TestSameCaseRule` and `TestOtherFilters` keep their expectations
     - _Requirements: 19.2, 21.5, 21.6, 25.5_
   - [x] 13.3 Migrate `tests/test_ui/test_personlista_enhancements_properties.py`
