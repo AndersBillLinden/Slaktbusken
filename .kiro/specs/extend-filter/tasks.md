@@ -137,13 +137,13 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
     - Single entry point `evaluate(data, model) -> set[str]`: start from all person ids, intersect tab results in the order General, Events and Places, Relationships, DNA and Clusters, Research Cases, stop early on an empty set
     - Dangling person or place ids return an empty result for that condition without raising; the module imports no Qt and never mutates `ProjectData`
     - _Requirements: 9.11, 17.15, 22.5, 22.6, 23.1, 23.2, 23.4, 23.8_
-  - [~] 4.15 Write property tests for evaluator-wide guarantees
+  - [x] 4.15 Write property tests for evaluator-wide guarantees
     - **Property 22: Preserved General-tab fields agree with the previous filter** (uses the existing `filter_persons` as the oracle for Title, Given names, Surname and Occupation)
     - **Property 24: Memoised evaluation matches a naive, non-memoised evaluation, including on unsaved data**
     - **Property 25: Evaluation never mutates Project_Data**
     - **Property 26: A dangling person or place reference evaluates without error**
     - **Validates: Requirements 9.11, 17.15, 21.1, 21.2, 22.6, 23.1, 23.2, 23.8**
-  - [~] 4.16 Write unit tests for combinations and data changes
+  - [x] 4.16 Write unit tests for combinations and data changes
     - The seven combinations of Requirement 25.6; evaluation against changed in-memory data after an edit; evaluation leaves the modified indicator and `ProjectData` unchanged; the old event-type and year-range searches reproduced with Event_Conditions
     - _Requirements: 21.3, 23.1, 23.2, 25.6, 25.9_
 
@@ -224,7 +224,7 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
     - Five tabs in the order Allmänt, Händelser och platser, Släktskap, DNA och Kluster, Forskningsärenden, labels with "{label} ({N})" only when N is above zero, updated on every change; Sidebar beside the tabs in a splitter; minimum size 640 by 480; scrollable tab content and an independently scrollable Sidebar; first shown on the General tab
     - Sidebar click opens the tab and focuses the field; switching tabs keeps all settings; the old `legacy_filter_dialog.py` is still in place until task 13.5
     - _Requirements: 2.1, 2.11, 3.1, 3.2, 3.3, 3.12, 5.1, 5.2, 23.5_
-  - [~] 10.2 Add OK, Apply, Cancel, validation and error handling
+  - [x] 10.2 Add OK, Apply, Cancel, validation and error handling
     - Buttons Avbryt, Verkställ, OK; `filter_applied = Signal(FilterModel)`; delegate to `FilterStatePair`; validate every Event_Condition date range before copying; show the approved Swedish messages and keep the dialog open without changing Edited or Applied on a validation or evaluation failure ("Filtret kunde inte tillämpas."); `closeEvent` behaves as Cancel; zero evaluations while editing
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.9, 6.15, 12.11, 12.12, 22.4_
   - [~] 10.3 Wire geometry and splitter persistence
@@ -233,7 +233,7 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
   - [~] 10.4 Add `set_project_data()`
     - Refresh the place and person selector option lists when the dialog is shown after a data change, without touching the selected ids in the Edited_State; unresolved ids keep their indication and every control stays enabled
     - _Requirements: 23.8_
-  - [~] 10.5 Write GUI tests for the dialog layout and Sidebar interaction
+  - [x] 10.5 Write GUI tests for the dialog layout and Sidebar interaction
     - Five tabs in order, tab label counts, the Sidebar outside the tab content, constant dialog size across tabs, scrollable areas, first shown on the General tab, a Sidebar click shows the tab and focuses the field within 200 ms, a stale entry is removed without changing the tab
     - _Requirements: 2.1, 2.11, 3.2, 3.3, 3.12, 5.1, 5.10, 25.7_
   - [~] 10.6 Write GUI tests for apply and cancel
@@ -259,13 +259,13 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
     - _Requirements: 20.2, 20.3, 20.4, 20.5, 20.8, 20.9, 20.10, 22.1, 22.2, 22.3, 22.4, 25.8, 25.9_
 
 - [ ] 13. Removal of old APIs and migration of existing tests
-  - [~] 13.1 Migrate `tests/test_ui/test_person_list_filter.py`
+  - [x] 13.1 Migrate `tests/test_ui/test_person_list_filter.py`
     - Rewrite `test_filter_persons_matches_all_criteria`, `test_empty_filter_returns_all`, `test_filter_result_is_subset`, `test_title_filter_is_case_insensitive`, `test_event_type_filter` and `test_year_in_range_consistency` against `FilterModel` and `FilterEvaluator` (the title case-insensitivity test is covered through Property 22 coverage); replace `test_parish_filter_includes_sub_place_events`, `test_person_parish_filter_through_event_hierarchy` and the `get_parish_place_ids`/`get_person_parish_names` assertions with id-based Place_Filter tests; leave every other test in the file unchanged
     - _Requirements: 21.5, 21.6, 25.1, 25.2_
   - [~] 13.2 Migrate `tests/test_ui/test_research_filter.py`
     - Rewrite the `_run()` helper to build a `FilterModel` with only research fields and call `FilterEvaluator.evaluate`; update `TestDialog::test_selection_reaches_criteria_and_clear_resets` and `TestDialog::test_none_disables_and_resets_the_dependent_filters` to the `ResearchCasesTab` widget path and the `FilterModel` signal payload; `TestExistence`, `TestStatus`, `TestActions`, `TestSameCaseRule` and `TestOtherFilters` keep their expectations
     - _Requirements: 19.2, 21.5, 21.6, 25.5_
-  - [~] 13.3 Migrate `tests/test_ui/test_personlista_enhancements_properties.py`
+  - [x] 13.3 Migrate `tests/test_ui/test_personlista_enhancements_properties.py`
     - Re-express the given-name, surname and cluster-substring properties against `FilterModel` and `FilterEvaluator`, keeping the same asserted behavior
     - _Requirements: 18.14, 21.2, 21.5, 21.6_
   - [~] 13.4 Migrate any other tests found by the repository-wide search of task 12.2
@@ -279,8 +279,8 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
     - Existing title, given name, surname, occupation and cluster behavior unchanged; each old event-type checkbox and year-range search reproduced as an Event_Condition with the same result; `build_person_display_list`, columns, candidate and research indicators and DNA company icons unchanged
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 25.5_
 
-- [ ] 14. Performance test
-  - [~] 14.1 Write the filter performance test
+- [x] 14. Performance test
+  - [x] 14.1 Write the filter performance test
     - Generate a project of 3,500 persons and about 16,600 events with `tests/benchmarks/synthetic_project.generate_project`, following the placement and style of `test_person_list_performance.py`
     - Evaluate a `FilterModel` with 3 Event_Conditions (a Has with a date range, a Missing, a Multiple), one Ancestor_Filter and one Descendant_Filter rooted at a mid-tree person; record the measured time in milliseconds and fail above the design's limit of 1,000 ms; no existing test is weakened or removed
     - _Requirements: 22.5, 22.9, 22.10, 22.11_

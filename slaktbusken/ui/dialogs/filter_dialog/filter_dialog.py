@@ -6,13 +6,15 @@ are read from the model each time the titles are refreshed (no cached copies).
 
 from __future__ import annotations
 
+import sys
 from typing import Optional
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QDialog,
     QFrame,
     QHBoxLayout,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QSplitter,
@@ -46,6 +48,7 @@ from slaktbusken.ui.swedish_locale import (
     FILTER_BUTTON_APPLY,
     FILTER_BUTTON_CANCEL,
     FILTER_BUTTON_OK,
+    FILTER_ERROR_APPLY_FAILED,
     FILTER_TAB_DNA_CLUSTERS,
     FILTER_TAB_EVENTS_PLACES,
     FILTER_TAB_GENERAL,
@@ -55,6 +58,7 @@ from slaktbusken.ui.swedish_locale import (
 )
 
 MINIMUM_DIALOG_SIZE = (640, 480)
+FILTER_DIALOG_TITLE = "Filter"
 
 _TAB_LABELS: dict[str, str] = {
     TAB_GENERAL: FILTER_TAB_GENERAL,
@@ -67,6 +71,8 @@ _TAB_LABELS: dict[str, str] = {
 
 class FilterDialog(QDialog):
     """Tabbed filter dialog with a Sidebar of active conditions."""
+
+    filter_applied = Signal(object)  # FilterModel clone of the applied state
 
     def __init__(
         self,
@@ -169,15 +175,70 @@ class FilterDialog(QDialog):
         self._tab_widget.setCurrentIndex(TABS.index(tab))
         self._tabs[tab].focus_field(hint)  # type: ignore[attr-defined]
 
-    # Behaviour completed in task 10.2.
+    # -- applied state ------------------------------------------------------
+
+    def applied_model(self) -> FilterModel:
+        """Clone of the Applied_State."""
+        return self._pair.applied.clone()
+
+    def set_applied_model(self, model: FilterModel) -> None:
+        """Start from ``model`` as Applied and Edited state and rebind the UI."""
+        self._pair = FilterStatePair(model)
+        self._bind_edited()
+
+    # -- OK / Apply / Cancel ------------------------------------------------
+
+    def _validate(self) -> bool:
+        """Check all Event_Condition date ranges; warn and switch tab on error."""
+        message = self._tabs[TAB_EVENTS_PLACES].validate()  # type: ignore[attr-defined]
+        if message is None:
+            return True
+        self._tab_widget.setCurrentIndex(TABS.index(TAB_EVENTS_PLACES))
+        QMessageBox.warning(self, FILTER_DIALOG_TITLE, message)
+        return False
+
+    def _apply_and_emit(self, close: bool) -> bool:
+        """Apply the edited state and notify listeners; roll back on failure."""
+        if not self._validate():
+            return False
+        previous = self._pair.applied
+        failure: list[BaseException] = []
+        previous_hook = sys.excepthook
+
+        def _capture(exc_type, exc, tb) -> None:  # noqa: ANN001
+            failure.append(exc)
+
+        try:
+            if close:
+                self._pair.ok()
+            else:
+                self._pair.apply()
+            # PySide reports slot exceptions through sys.excepthook instead
+            # of raising them out of emit(), so capture them there.
+            sys.excepthook = _capture
+            try:
+                self.filter_applied.emit(self._pair.applied.clone())
+            finally:
+                sys.excepthook = previous_hook
+        except Exception as exc:  # noqa: BLE001
+            failure.append(exc)
+        if failure:
+            self._pair.applied = previous
+            QMessageBox.warning(self, FILTER_DIALOG_TITLE, FILTER_ERROR_APPLY_FAILED)
+            return False
+        return True
+
     def _on_ok(self) -> None:
-        self._pair.ok()
-        self.accept()
+        if self._apply_and_emit(close=True):
+            self.accept()
 
     def _on_apply(self) -> None:
-        self._pair.apply()
+        self._apply_and_emit(close=False)
 
     def _on_cancel(self) -> None:
+        self.reject()
+
+    def reject(self) -> None:  # also used by Esc and closeEvent
         self._pair.cancel()
         self._bind_edited()
-        self.reject()
+        super().reject()
