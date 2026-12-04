@@ -50,7 +50,7 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
     - Description length never above 100 characters; new Event_Condition is active immediately; `clone()` is independent of the original; removing one condition keeps the others; adding a setting keeps existing values (Requirement 1.10); the module imports no Qt (import-isolation test)
     - _Requirements: 1.10, 10.13, 23.4, 25.7_
 
-- [~] 2. Checkpoint - Ensure all tests pass
+- [x] 2. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [x] 3. Evaluator building blocks
@@ -147,7 +147,7 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
     - The seven combinations of Requirement 25.6; evaluation against changed in-memory data after an edit; evaluation leaves the modified indicator and `ProjectData` unchanged; the old event-type and year-range searches reproduced with Event_Conditions
     - _Requirements: 21.3, 23.1, 23.2, 25.6, 25.9_
 
-- [~] 5. Checkpoint - Ensure all tests pass
+- [x] 5. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [x] 6. AppSettings persistence
@@ -243,7 +243,7 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
     - Position and size restored, split saved and restored, both kept after Cancel, fallback to the default split on missing or invalid stored values
     - _Requirements: 3.4, 3.5, 3.6, 3.7, 3.8, 25.7_
 
-- [~] 11. Checkpoint - Ensure all tests pass
+- [x] 11. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [x] 12. PersonListPanel and main window integration
@@ -258,7 +258,7 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
     - Button text with and without an active filter, counter formats in both views, toggle texts, no clear-all button, an evaluation spy showing one evaluation per apply, switch and data change and zero while editing, filtering on unsaved data after an edit, the person-id filters unchanged next to an applied `FilterModel`
     - _Requirements: 20.2, 20.3, 20.4, 20.5, 20.8, 20.9, 20.10, 22.1, 22.2, 22.3, 22.4, 25.8, 25.9_
 
-- [ ] 13. Removal of old APIs and migration of existing tests
+- [x] 13. Removal of old APIs and migration of existing tests
   - [x] 13.1 Migrate `tests/test_ui/test_person_list_filter.py`
     - Rewrite `test_filter_persons_matches_all_criteria`, `test_empty_filter_returns_all`, `test_filter_result_is_subset`, `test_title_filter_is_case_insensitive`, `test_event_type_filter` and `test_year_in_range_consistency` against `FilterModel` and `FilterEvaluator` (the title case-insensitivity test is covered through Property 22 coverage); replace `test_parish_filter_includes_sub_place_events`, `test_person_parish_filter_through_event_hierarchy` and the `get_parish_place_ids`/`get_person_parish_names` assertions with id-based Place_Filter tests; leave every other test in the file unchanged
     - _Requirements: 21.5, 21.6, 25.1, 25.2_
@@ -271,11 +271,11 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
   - [x] 13.4 Migrate any other tests found by the repository-wide search of task 12.2
     - Move assertions on `FilterCriteria` fields to `FilterModel` fields; no test outside the design's table changes behavior
     - _Requirements: 21.5, 21.6, 21.7_
-  - [-] 13.5 Remove the old APIs
+  - [x] 13.5 Remove the old APIs
     - Before deleting, freeze the Property 22 oracle: copy the preserved Title, Given names, Surname and Occupation matching of `filter_persons` into a test-local reference function, and confirm in the same run that it agrees with `filter_persons`
     - Remove `FilterCriteria`, `filter_persons`, `_year_in_range` and the parish helpers `get_parish_place_ids`/`get_person_parish_names` (after a repository-wide search shows no other user), and delete `legacy_filter_dialog.py` together with its re-export in `filter_dialog/__init__.py`; keep `build_person_display_list` and `PersonDisplayInfo` unchanged
     - _Requirements: 9.1, 21.3, 21.7, 23.7_
-  - [~] 13.6 Write regression tests for preserved behavior
+  - [x] 13.6 Write regression tests for preserved behavior
     - Existing title, given name, surname, occupation and cluster behavior unchanged; each old event-type checkbox and year-range search reproduced as an Event_Condition with the same result; `build_person_display_list`, columns, candidate and research indicators and DNA company icons unchanged
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 25.5_
 
@@ -285,7 +285,7 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
     - Evaluate a `FilterModel` with 3 Event_Conditions (a Has with a date range, a Missing, a Multiple), one Ancestor_Filter and one Descendant_Filter rooted at a mid-tree person; record the measured time in milliseconds and fail above the design's limit of 1,000 ms; no existing test is weakened or removed
     - _Requirements: 22.5, 22.9, 22.10, 22.11_
 
-- [~] 15. Final checkpoint - Ensure all tests pass
+- [x] 15. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes

@@ -1,9 +1,9 @@
 """Person List Panel for Släktbusken.
 
 Displays all persons in the project sorted alphabetically by surname then
-given name, with filtering via an external FilterDialog. Supports toggle
-between showing all persons and a filtered subset, single-click (set active
-person) and double-click (open edit window).
+given name, with filtering via an external FilterDialog (FilterModel and
+FilterEvaluator). Supports toggle between showing all persons and a filtered
+subset, single-click (set active person) and double-click (open edit window).
 """
 
 from __future__ import annotations
@@ -48,7 +48,6 @@ from slaktbusken.model.dna import DnaCluster, DnaCompany, DnaProfile
 from slaktbusken.model.media import MediaItem
 from slaktbusken.model.filtering.filter_evaluator import FilterEvaluator
 from slaktbusken.model.filtering.filter_model import FilterModel
-from slaktbusken.model.filtering.research_eval import matches_research
 from slaktbusken.model.research_case import is_pending
 from slaktbusken.services.candidate_index import (
     BLUE as CANDIDATE_BLUE,
@@ -94,59 +93,6 @@ PERSON_LIST_COLUMN_KEYS: tuple[str, ...] = (
 _DEFAULT_NAME_WIDTH = 200
 _MIN_COLUMN_WIDTH = 20
 _MAX_COLUMN_WIDTH = 2000
-
-
-# ---------------------------------------------------------------------------
-# Pure filtering logic (no Qt dependency)
-# ---------------------------------------------------------------------------
-
-
-@dataclass
-class FilterCriteria:
-    """Criteria for filtering the person list.
-
-    Attributes:
-        title: Case-insensitive substring match on person title.
-        given: Case-insensitive substring match on given name.
-        surname: Case-insensitive substring match on surname.
-        event_types: Person must have at least one event of these types (if non-empty).
-        birth_year_from: Birth year must be >= this (as string, compared as int).
-        birth_year_to: Birth year must be <= this (as string, compared as int).
-        death_year_from: Death year must be >= this (as string, compared as int).
-        death_year_to: Death year must be <= this (as string, compared as int).
-        marriage_year_from: Marriage year must be >= this (as string, compared as int).
-        marriage_year_to: Marriage year must be <= this (as string, compared as int).
-        parish: Parish name to match (includes sub-places of parish).
-        cluster: DNA cluster name to match (case-insensitive substring).
-        research_existence: ``"all"``, ``"has"`` (person has research cases) or
-            ``"none"`` (person has none).
-        research_status: ``"all"``, ``"open"`` (at least one case that is not
-            closed) or ``"closed_only"`` (has cases, and all are closed).
-        research_action: ``"all"``, ``"pending"`` (a case with an action that
-            has no completion date), ``"completed"`` (a case with a completed
-            action) or ``"none"`` (a case with no actions).
-
-    The three research fields concern only cases linked directly to the person.
-    When the status and action filters are both set, one and the same case must
-    satisfy both.
-    """
-
-    title: str = ""
-    given: str = ""
-    surname: str = ""
-    event_types: set[str] = field(default_factory=set)
-    birth_year_from: str = ""
-    birth_year_to: str = ""
-    death_year_from: str = ""
-    death_year_to: str = ""
-    marriage_year_from: str = ""
-    marriage_year_to: str = ""
-    parish: str = ""
-    cluster: str = ""
-    occupation: str = ""
-    research_existence: str = "all"
-    research_status: str = "all"
-    research_action: str = "all"
 
 
 @dataclass
@@ -445,36 +391,7 @@ def _event_types(
     return event_types
 
 
-def get_parish_place_ids(parish_name: str, places: list[Place]) -> set[str]:
-    """Get all place IDs that belong to a parish (the parish itself + sub-places).
-
-    A sub-place belongs to a parish if its parent_place_id points to a place
-    of type 'parish' with the given name.
-
-    Args:
-        parish_name: The parish name to match (case-insensitive).
-        places: All places in the project.
-
-    Returns:
-        Set of place_ids that are the parish or sub-places of it.
-    """
-    parish_name_lower = parish_name.lower()
-    # Find all parish places matching the name
-    parish_ids: set[str] = set()
-    for place in places:
-        if place.type == "parish" and place.name.lower() == parish_name_lower:
-            parish_ids.add(place.id)
-
-    # Find sub-places (church, cemetery) whose parent is one of these parishes
-    result = set(parish_ids)
-    for place in places:
-        if place.type in ("church", "cemetery") and place.parent_place_id in parish_ids:
-            result.add(place.id)
-
-    return result
-
-
-def get_person_parish_names(
+def _parish_names(
     person: Person,
     events: list[Event],
     places: list[Place],
@@ -638,7 +555,7 @@ def build_person_display_list(
         )
         marriage_year = _marriage_year(person, own_events, own_families, event_by_id)
         event_types = _event_types(person, own_events, own_families, event_by_id)
-        parish_names = get_person_parish_names(person, own_events, places, place_by_id)
+        parish_names = _parish_names(person, own_events, places, place_by_id)
         cluster_names = get_person_cluster_names(person, dna_clusters)
 
         # Parse given name to extract tilltalsnamn and clean display string
@@ -751,49 +668,6 @@ def build_person_display_list(
     return display_list
 
 
-def _year_in_range(year_str: str, from_str: str, to_str: str) -> bool:
-    """Check if a year string falls within an optional range.
-
-    Args:
-        year_str: The year to check (may be empty).
-        from_str: Minimum year (inclusive), or empty for no lower bound.
-        to_str: Maximum year (inclusive), or empty for no upper bound.
-
-    Returns:
-        True if the year matches the range constraints.
-        If year_str is empty and any range bound is set, returns False.
-    """
-    from_stripped = from_str.strip()
-    to_stripped = to_str.strip()
-
-    if not from_stripped and not to_stripped:
-        return True
-
-    if not year_str:
-        return False
-
-    try:
-        year_int = int(year_str)
-    except ValueError:
-        return False
-
-    if from_stripped:
-        try:
-            if year_int < int(from_stripped):
-                return False
-        except ValueError:
-            pass
-
-    if to_stripped:
-        try:
-            if year_int > int(to_stripped):
-                return False
-        except ValueError:
-            pass
-
-    return True
-
-
 def format_names_tooltip(all_names: list[tuple[str, str, str]]) -> str:
     """Format the multiple-names tooltip text.
 
@@ -826,155 +700,6 @@ def format_names_tooltip(all_names: list[tuple[str, str, str]]) -> str:
         else:
             lines.append(name_str)
     return "\n".join(lines)
-
-
-def person_matches_research_filter(
-    person_id: str,
-    criteria: FilterCriteria,
-    research_index: ResearchIndex | None,
-) -> bool:
-    """Return True when a person satisfies the three research filter fields.
-
-    Only cases linked directly to the person count. Within one case the status
-    and action conditions must both hold (one and the same case satisfies
-    both); the person matches when at least one linked case does.
-
-    ``existence == "none"`` matches only persons with no linked case, and the
-    status and action fields are then ignored. Without an index every person
-    has no cases.
-    """
-    return matches_research(
-        person_id,
-        criteria.research_existence,
-        criteria.research_status,
-        criteria.research_action,
-        research_index,
-    )
-
-
-def filter_persons(
-    persons: list[PersonDisplayInfo],
-    criteria: FilterCriteria,
-    all_persons_names: dict[str, list[Name]] | None = None,
-    research_index: ResearchIndex | None = None,
-) -> list[PersonDisplayInfo]:
-    """Filter a list of persons by the given criteria using AND logic.
-
-    - title: case-insensitive substring on person's title
-    - given: case-insensitive substring on given name (asterisk-free)
-    - surname: case-insensitive substring on surname
-    - event_types: person must participate in at least one event of these types
-    - birth_year_from/to: birth year must be within range
-    - death_year_from/to: death year must be within range
-    - marriage_year_from/to: marriage year must be within range
-    - parish: case-insensitive match on any of the person's parish names
-    - cluster: case-insensitive substring on any of the person's cluster names
-
-    When *all_persons_names* is provided, given/surname filters match against
-    ALL Name records for a person (not just the primary name stored in
-    PersonDisplayInfo). Asterisk markers are stripped from Name.given before
-    comparison. Combined given+surname: person is included if (any Name
-    satisfies given) AND (any Name satisfies surname) — evaluated independently.
-
-    Args:
-        persons: The pre-computed person display list.
-        criteria: The filter criteria to apply.
-        all_persons_names: Optional mapping of person_id to all their Name
-            records for multi-name filtering. When None, falls back to
-            filtering against the primary name in PersonDisplayInfo.
-        research_index: Research lookups for the research filter fields. When
-            None, no person has any research case.
-
-    Returns:
-        Filtered list of PersonDisplayInfo matching all active criteria.
-    """
-    result: list[PersonDisplayInfo] = []
-    title_lower = criteria.title.strip().lower()
-    given_lower = criteria.given.strip().lower()
-    surname_lower = criteria.surname.strip().lower()
-    parish_lower = criteria.parish.strip().lower()
-    cluster_lower = criteria.cluster.strip().lower()
-    occupation_lower = criteria.occupation.strip().lower()
-
-    for person in persons:
-        # Title filter: substring on person's title
-        if title_lower:
-            if title_lower not in person.title.lower():
-                continue
-
-        # Given name filter: substring on given name(s)
-        if given_lower:
-            if all_persons_names and person.person_id in all_persons_names:
-                names = all_persons_names[person.person_id]
-                if not any(
-                    given_lower in name.given.replace("*", "").lower()
-                    for name in names
-                ):
-                    continue
-            else:
-                if given_lower not in person.given.lower():
-                    continue
-
-        # Surname filter: substring on surname(s)
-        if surname_lower:
-            if all_persons_names and person.person_id in all_persons_names:
-                names = all_persons_names[person.person_id]
-                if not any(
-                    surname_lower in name.surname.lower()
-                    for name in names
-                ):
-                    continue
-            else:
-                if surname_lower not in person.surname.lower():
-                    continue
-
-        # Event types filter: person must have at least one of the checked types
-        if criteria.event_types:
-            if not criteria.event_types.intersection(person.event_types):
-                continue
-
-        # Birth year range filter
-        if not _year_in_range(
-            person.birth_year, criteria.birth_year_from, criteria.birth_year_to
-        ):
-            continue
-
-        # Death year range filter
-        if not _year_in_range(
-            person.death_year, criteria.death_year_from, criteria.death_year_to
-        ):
-            continue
-
-        # Marriage year range filter
-        if not _year_in_range(
-            person.marriage_year, criteria.marriage_year_from, criteria.marriage_year_to
-        ):
-            continue
-
-        # Parish filter: case-insensitive match on person's parishes
-        if parish_lower:
-            if parish_lower not in person.parish_names:
-                continue
-
-        # Cluster filter: case-insensitive substring on person's cluster names
-        if cluster_lower:
-            if not any(cluster_lower in cn for cn in person.cluster_names):
-                continue
-
-        # Occupation filter: case-insensitive substring on person's occupation
-        if occupation_lower:
-            if occupation_lower not in person.occupation.lower():
-                continue
-
-        # Research filter: concerns only cases linked directly to the person
-        if not person_matches_research_filter(
-            person.person_id, criteria, research_index
-        ):
-            continue
-
-        result.append(person)
-
-    return result
 
 
 # ---------------------------------------------------------------------------
@@ -2301,7 +2026,7 @@ class PersonListPanel(QWidget):
     def _get_all_persons_names(self) -> dict[str, list[Name]]:
         """Build a mapping of person_id to all their Name records.
 
-        Used by filter_persons() for multi-name filtering.
+        Used for multi-name filtering.
         """
         data = self._app.project_service.data
         return {person.id: person.names for person in data.persons}

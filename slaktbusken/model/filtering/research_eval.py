@@ -1,7 +1,6 @@
 """Research Cases tab evaluation of the extended person filter.
 
-Pure logic (no Qt). The per-person decision (``matches_research``) is shared
-with the legacy ``person_matches_research_filter`` of the person list panel.
+Pure logic (no Qt). The per-person decision is ``matches_research``.
 """
 
 from __future__ import annotations
