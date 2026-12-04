@@ -110,7 +110,7 @@ class ActiveCondition:
 `ActiveCondition.reset` is a bound closure capturing the owning settings object, not the whole `FilterModel`, so Requirement 1.3 ("without changing any other setting") holds structurally — resetting one condition can only mutate the field(s) it closes over.
 
 **Neutral_State representation (Requirement 1.2).** Every field's neutral value is a sentinel that cannot also represent an active value:
-- Free text fields (given, surname, title, occupation, notes, birth surname, cause-of-death text, cluster name): `""` (after `.strip()`) is neutral; any non-blank text is active. This matches the existing `filter_persons` convention.
+- Free text fields (given, surname, title, occupation, notes, birth surname, cause-of-death text, cluster name): `""` (after `.strip()`) is neutral; any non-blank text is active. This matches the existing `filter_persons` convention. For the Given names field the asterisk is removed before the check, so a text of only `*` and whitespace is neutral too (Requirement 7.11, OQ-27).
 - Enum-like settings (gender, Biological Parents, Children/Partners/Siblings, profile existence, place option, source option, cause-of-death option, Condition_Type, research selectors): a dedicated `ALL`/`HAS`/... value acts as the first, neutral member — modelled as `str` literals (`"all"`, `"has"`, ...) matching the existing research-filter convention (`research_existence = "all"`), not booleans, so "no restriction" is never confused with a real option.
 - Place/person selections (Place_Filter, Event_Condition place, Ancestor_Filter/Descendant_Filter person, DNA_Match_Filter person): `Optional[str]` place/person id; `None` is neutral. An empty string is never used here, which keeps "no selection" distinct from a (theoretically impossible) empty id.
 - `Event_Condition` list: neutral is the empty list; a freshly added condition is immediately active per Requirement 10.13 (an all-neutral-fields Has condition still restricts by event type), so there is no separate "neutral individual condition" state — presence in the list is itself the active signal.
@@ -165,6 +165,8 @@ class FilterEvaluator:
 **Person_Events (OQ-8).** `person_events(person_id)` returns, in project order and deduplicated by event id (Requirement 11.11): every event listing the person as a participant (any role) plus every event in `event_ids` of families where the person is a partner. Built once per context as a single pass over `data.events` and `data.families` (same approach as `events_by_participant`/`families_by_partner` in `person_list_panel.py`), not per person, so the whole evaluation is O(events + families) for this part regardless of person count.
 
 **Evaluation order.** `FilterEvaluator.evaluate` starts from the full person id set and narrows it by intersecting with the result of each active tab in turn (General → Events and Places → Relationships → DNA and Clusters → Research Cases), stopping early once the running set is empty. Each tab's own settings are independent AND conditions evaluated per person against the context — order within a tab does not change the result since AND is commutative, but evaluating cheap settings (string matches) before expensive ones (relationship traversal) first shrinks the candidate set for the later, costlier checks.
+
+**General tab evaluation (`general_eval`, OQ-27).** All text matching on the General tab is a case-insensitive substring test on the stripped search text (Given names, Surname, Birth surname, Title, Occupation, Notes; Requirement 7.14). For Given names, `general_eval` first removes every `*` (the call name marker, tilltalsnamn) from the search text and from each stored `Name.given` value, then applies the substring test. If the search text is empty after removing `*` and whitespace, the setting places no restriction. `Torbjörn*` therefore behaves like `Torbjörn`. The old filter compared `*` literally and matched nothing; this is the one intended difference from `filter_persons` (Requirement 21.8).
 
 ### 4. `slaktbusken/model/filtering/place_hierarchy.py` — `PlaceHierarchyIndex`
 
@@ -269,6 +271,8 @@ def _recompute_filtered_ids(self) -> set[str]:
 `apply_person_id_filter`/`apply_dna_match_filter` (the existing "Filtrera på DNA-träffar"/"Filtrera källans personer" context actions, OQ-16) are kept exactly as they are today: they still replace `_filtered_list` with a fixed id set outside the `FilterModel`, independent of `_applied_filter_model`. This is the OQ-16 "(a) keep them as they are" decision. The filter-active indicator (Requirement 20.2) reflects only `_applied_filter_model.total_count() > 0`, not these person-id filters, matching OQ-16's note that it is answered only for the `FilterModel`-driven indicator.
 
 **Filter-active indicator (Requirement 20.2, OQ-19).** `_filter_button.setText("Filter... ✓")` (a trailing checkmark; decided, confirmed by the user, over bold styling because `setText` round-trips through tests trivially and does not depend on stylesheet cascading) when `_applied_filter_model.total_count() > 0`, else `"Filter..."`.
+
+**Filter reset on project open, create and close (Requirement 20.13, 20.14, OQ-28).** `PersonListPanel.reset_filter_model()` replaces `_applied_filter_model` with a neutral `FilterModel`, resets the dialog's applied and edited state to the same neutral state (the dialog is told through its existing set-applied path, so tabs and Sidebar show the Neutral_State), switches to the all-persons list so that every person is shown, and updates the filter button text and the person counter. The main window calls it from the project open, create (new project) and close paths, including when a project is loaded over an open project. `refresh()` after ordinary edits does not call it and keeps the applied filter. This supersedes any earlier note that no reset happens when a new project is loaded over an open one; no such note remains in this document.
 
 ## Data Models
 
@@ -409,9 +413,9 @@ class AppSettings:
 
 ### Property 9: General tab name and gender matching
 
-*For any* person with generated Name records and a generated `sex` value, and *for any* Given_names/Surname/Birth_surname search text, the evaluator includes the person if and only if the corresponding Name-record condition of Requirement 7 holds (case-insensitive substring, asterisk-stripped, birth-type-only for Birth surname, independent Name records for Given names vs Surname); and for any gender setting other than All, the person is included if and only if its `sex` (or its OQ-21 Unknown fallback) equals the mapped value.
+*For any* person with generated Name records and a generated `sex` value, and *for any* Given_names/Surname/Birth_surname search text, the evaluator includes the person if and only if the corresponding Name-record condition of Requirement 7 holds (case-insensitive substring, with `*` removed from both the Given names search text and the stored given names, so a search text of only `*` and whitespace restricts nothing and `X*` equals `X`; birth-type-only for Birth surname; independent Name records for Given names vs Surname; the same partial matching for Title, Occupation and Notes); and for any gender setting other than All, the person is included if and only if its `sex` (or its OQ-21 Unknown fallback) equals the mapped value.
 
-**Validates: Requirements 7.2, 7.3, 7.4, 7.6, 7.8, 7.9, 7.10, 7.12**
+**Validates: Requirements 7.2, 7.3, 7.4, 7.6, 7.8, 7.9, 7.10, 7.11, 7.12, 7.13, 7.14**
 
 ### Property 10: Title, Occupation and Notes are case-insensitive substrings on the person field only
 
@@ -487,7 +491,7 @@ class AppSettings:
 
 ### Property 22: Preserved General-tab fields agree with the previous filter
 
-*For any* generated person and *for any* Title, Given names, Surname and Occupation search text, the new evaluator's inclusion decision agrees with the existing `filter_persons`' decision for the same fields and the same input, for every case not explicitly changed by Requirements 10 and OQ-3/OQ-4.
+*For any* generated person and *for any* Title, Given names, Surname and Occupation search text, the new evaluator's inclusion decision agrees with the existing `filter_persons`' decision for the same fields and the same input, for every case not explicitly changed by Requirements 10 and OQ-3/OQ-4. The one further exception is a Given names search text or stored given name containing `*` (OQ-27, Requirement 21.8): the generator either excludes `*` from these texts or compares against the oracle after removing `*` from both sides.
 
 **Validates: Requirements 21.1, 21.2**
 
@@ -557,6 +561,7 @@ No properties were removed as a result of this reflection; the review confirmed 
 
 - `FilterDialog` layout: five tabs in order, Sidebar outside tab content, Cancel/Apply/OK buttons present, minimum size 640×480, scrollable tab content and independently scrollable Sidebar, opens on the General tab, tab label format `"Events and Places (3)"` vs. no count when zero.
 - Sidebar interaction: clicking an entry switches tab and focuses the field within 200 ms (fake-clock or signal-based assertion); clicking an entry whose condition has since been removed removes it from the Sidebar without changing the shown tab.
+- Filter reset (Requirement 20.13, 20.14): after an applied filter, opening, creating and closing a project (and loading one over an open project) each leave a neutral Applied_State and Edited_State, all persons shown and the button without the indicator; an ordinary edit followed by `refresh()` keeps the filter. Asterisk examples (Requirement 7.13): `Torbjörn*` equals `Torbjörn`, `*` alone restricts nothing.
 - Window geometry/splitter persistence: restore-on-show, record-on-hide, record-on-cancel, fallback to default split on missing/invalid stored value (the fallback *behavior* here is example-based; the round-trip *value* correctness is Property 7).
 - Apply/Cancel wiring on the real `QDialog`: OK closes and emits; Apply emits and stays open; Cancel discards and closes; the window-close button behaves as Cancel; evaluating zero times while editing (call-count spy on `FilterEvaluator.evaluate`).
 - Research Cases tab Qt behavior: disabling/enabling Status and Actions and the tooltip when Cases = "Saknar forskningsärenden" (`TestDialog`-style tests, following the existing `test_research_filter.py::TestDialog` pattern).
@@ -616,6 +621,7 @@ No test outside this table is expected to need a behavior change; tests that exe
 | Sidebar AND note | Alla villkor kombineras med OCH | shown whenever ≥1 entry is listed |
 | Clear-all link | Rensa alla filter | OQ-19 |
 | Sidebar remove button tooltip | Ta bort detta villkor | per entry |
+| Dialog title (`FILTER_DIALOG_TITLE`) | Filter | defined in `ui/swedish_locale.py` together with the other filter labels (Decision 3) |
 | Given names field | Förnamn | existing label, moved |
 | Surname field | Efternamn | existing label, moved |
 | Birth surname field | Födelseefternamn | new (OQ-7) |

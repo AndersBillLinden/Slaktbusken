@@ -440,3 +440,136 @@ def test_evaluations_through_dialog_ok_is_one(ctx, spy) -> None:
     assert spy.call_count == 0
     dialog._ok_button.click()
     assert spy.call_count == 1
+
+
+# ---------------------------------------------------------------------------
+# Task 16.1: reset on project open, create, load and close (20.13, 20.14)
+# ---------------------------------------------------------------------------
+
+
+def _fake_application(ctx: _Panel):
+    """A stand-in ``Application`` running the real open/close methods on the real panel."""
+    from pathlib import Path
+    from unittest.mock import MagicMock
+
+    from slaktbusken import app as app_module
+
+    ps = ctx.project_service
+    ps.project_path = Path("project.json.gz")
+    ps.is_dirty = False
+    ps.open_project = MagicMock()
+    ps.create_project = MagicMock()
+
+    def _close() -> None:
+        ps.project_path = None
+        ps.data = ProjectData()
+
+    ps.close_project = MagicMock(side_effect=_close)
+
+    fake = SimpleNamespace(
+        main_window=MagicMock(),
+        project_service=ps,
+        app_settings_service=MagicMock(),
+    )
+    fake.main_window.person_list_panel = ctx.panel
+    fake._confirm_discard_changes = lambda: True
+    fake._refresh_recent_projects_menu = lambda: None
+    fake._show_recovery_message = lambda: None
+    fake._update_status = lambda: None
+    fake._close_research_overview = lambda: None
+    fake._close_candidate_register = lambda: None
+    # The real _update_diagram_panel refreshes the person list from project data.
+    fake._update_diagram_panel = ctx.panel.refresh
+    fake._reset_person_list_filter = lambda: app_module.Application._reset_person_list_filter(fake)
+    return app_module, fake
+
+
+def _apply_filter_in_filtered_view(ctx: _Panel) -> None:
+    ctx.panel.apply_filter_model(_given_model())
+    assert ctx.panel._filter_button.text() == BUTTON_ACTIVE
+    assert sorted(ctx.shown_ids()) == ["p1", "p3"]
+
+
+def _assert_filter_reset(ctx: _Panel, total: int) -> None:
+    panel = ctx.panel
+    assert panel._applied_filter_model.total_count() == 0
+    assert panel._filter_button.text() == BUTTON_PLAIN
+    assert panel._showing_filtered is False
+    assert len(ctx.shown_ids()) == total
+    assert ctx.label_text() == f"Antal personer: {total}"
+
+
+def _open_via(app_module, fake, how: str) -> None:
+    from unittest.mock import MagicMock
+
+    if how == "open":
+        with patch.object(
+            app_module.QFileDialog, "getOpenFileName", return_value=("other.json.gz", "")
+        ):
+            app_module.Application.open_project(fake)
+    elif how == "recent":
+        app_module.Application.open_recent_project(fake, "other.json.gz")
+    elif how == "startup":
+        fake.app_settings_service.get_startup_mode.return_value = "default_project"
+        fake.app_settings_service.get_default_project.return_value = __file__
+        fake._report_open_failure = lambda e: False
+        app_module.Application._auto_open_default_project(fake)
+    elif how == "new":
+        dialog_cls = MagicMock()
+        dialog_cls.DialogCode.Accepted = 1
+        dialog_cls.return_value.exec.return_value = 1
+        with patch("slaktbusken.ui.dialogs.new_project_dialog.NewProjectDialog", dialog_cls):
+            app_module.Application.new_project(fake)
+    else:  # pragma: no cover
+        raise AssertionError(how)
+
+
+@pytest.mark.parametrize("how", ["open", "recent", "startup", "new"])
+def test_opening_or_creating_a_project_resets_applied_filter(ctx, how) -> None:
+    _apply_filter_in_filtered_view(ctx)
+    dialog = _open_dialog(ctx)
+    _type_given(dialog, "carl")
+    app_module, fake = _fake_application(ctx)
+    ctx.counts.clear()
+
+    _open_via(app_module, fake, how)
+
+    _assert_filter_reset(ctx, total=4)
+    assert dialog.applied_model().total_count() == 0
+    assert dialog._tabs[TAB_GENERAL]._edits["given"].text() == ""
+    dialog.reject()
+
+
+def test_opening_a_project_resets_person_id_filter(ctx) -> None:
+    ctx.panel.apply_person_id_filter({"p2"})
+    assert ctx.shown_ids() == ["p2"]
+    app_module, fake = _fake_application(ctx)
+
+    _open_via(app_module, fake, "recent")
+
+    _assert_filter_reset(ctx, total=4)
+
+
+def test_closing_a_project_resets_applied_filter(ctx) -> None:
+    _apply_filter_in_filtered_view(ctx)
+    app_module, fake = _fake_application(ctx)
+    # The real _update_diagram_panel clears the list when no project is open.
+    fake._update_diagram_panel = lambda: (
+        setattr(ctx.panel, "_display_list", []),
+        ctx.panel._apply_current_view(),
+    )
+
+    app_module.Application.close_project(fake)
+
+    _assert_filter_reset(ctx, total=0)
+
+
+def test_ordinary_refresh_after_edit_keeps_applied_filter(ctx) -> None:
+    _apply_filter_in_filtered_view(ctx)
+    ctx.data.persons.append(_person("p5", "Annika"))
+
+    ctx.panel.refresh()
+
+    assert ctx.panel._filter_button.text() == BUTTON_ACTIVE
+    assert ctx.panel._applied_filter_model.total_count() == 1
+    assert sorted(ctx.shown_ids()) == ["p1", "p3", "p5"]

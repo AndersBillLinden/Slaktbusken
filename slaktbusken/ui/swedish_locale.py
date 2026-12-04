@@ -254,6 +254,9 @@ RESEARCH_ENTITY_TYPE_LABELS: dict[str, str] = {
 # an event type without a label shows its key verbatim (get_event_type_label).
 # ---------------------------------------------------------------------------
 
+# Dialog title
+FILTER_DIALOG_TITLE = "Filter"
+
 # Tab titles
 FILTER_TAB_GENERAL = "Allmänt"
 FILTER_TAB_EVENTS_PLACES = "Händelser och platser"

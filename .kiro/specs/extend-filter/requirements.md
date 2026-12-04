@@ -19,7 +19,8 @@ This document was written after analysing the current code: `ui/dialogs/filter_d
 - Parentage types in the data are `biological`, `adoptive`, `foster`, `step`, `legal` and `unknown_donor`. A child without an explicit link counts as biological in the person detail panel but gets no edge in the relationship graph builder. The filter follows the graph builder rule and uses explicit links only (OQ-12, Resolved). `LineageComputer` ignores the parentage type and excludes the starting person.
 - No shared place selector widget exists. `event_editor.py`, `residence_editor.py` and `residents_dialog.py` each fill their own `QComboBox` with a `QCompleter`. Date entry is built inline in the event editor (`DateFormState`, qualifier combo). Person selectors exist as `PersonSearchWidget` and `SearchComboBox` (OQ-20).
 - Window geometry is restored and recorded for every `QDialog` by `WindowGeometryKeeper`, keyed by class name, and recorded on every hide. Splitter state has a precedent in `AppSettings.comparison_window_state`.
-- Labels are Swedish literals in the code, with enumeration labels in `swedish_locale.py`. No Qt translation catalogue exists.
+- Labels are Swedish literals in the code, with enumeration labels in `swedish_locale.py`. No Qt translation catalogue exists. The filter labels, including the dialog title constant `FILTER_DIALOG_TITLE` ("Filter"), live in `ui/swedish_locale.py` (see the design label table).
+- In stored given names the asterisk `*` marks the call name (tilltalsnamn). The old filter compared the search text literally, so a search text containing `*` matched nothing. The new filter ignores the asterisk on both sides (OQ-27, Resolved).
 
 ## Glossary
 
@@ -174,7 +175,7 @@ This document was written after analysing the current code: `ui/dialogs/filter_d
 #### Acceptance Criteria
 
 1. THE General tab SHALL provide the text fields Given names and Surname, each accepting 1 to 100 characters.
-2. WHEN the Given names field has text, THE Filter_Model SHALL include a person if at least one Name record of the person contains the text, after removal of leading and trailing whitespace, as a case-insensitive substring of the given names, ignoring the asterisk marker of the call name.
+2. WHEN the Given names field has text, THE Filter_Model SHALL remove every asterisk `*` and the leading and trailing whitespace from the search text, remove every asterisk `*` from the stored given names of each Name record, and include a person if at least one Name record contains the resulting search text as a case-insensitive substring of the resulting given names (OQ-27, Resolved).
 3. WHEN the Surname field has text, THE Filter_Model SHALL include a person if at least one Name record of the person contains the text, after removal of leading and trailing whitespace, as a case-insensitive substring of the surname.
 4. WHEN both Given names and Surname have text, THE Filter_Model SHALL include a person only if the Given names condition and the Surname condition are each satisfied, and SHALL allow different Name records of the person to satisfy each condition, as the existing filter does.
 5. THE General tab SHALL provide the text field Birth surname, accepting 1 to 100 characters, with semantics defined in OQ-7 (accepted default).
@@ -183,8 +184,10 @@ This document was written after analysing the current code: `ui/dialogs/filter_d
 8. WHEN the gender setting is Male, Female, Other or Unknown, THE Filter_Model SHALL include a person whose `sex` value is `M`, `F`, `X` or `U` respectively, and SHALL exclude every other person.
 9. WHEN the gender setting is All, THE Filter_Model SHALL apply no gender restriction.
 10. IF a person has a `sex` value that is empty or outside `M`, `F`, `X` and `U`, THEN THE Filter_Model SHALL treat the value as Unknown (OQ-21, accepted default).
-11. WHEN a text field of the General tab is empty or has only whitespace, THE Filter_Model SHALL apply no restriction for that field.
+11. WHEN a text field of the General tab is empty, has only whitespace, or, for the Given names field, consists only of whitespace and asterisks `*`, THE Filter_Model SHALL apply no restriction for that field and SHALL count the field as not an Active_Condition.
 12. IF a person has no Name record that satisfies a text field of Given names, Surname or Birth surname that has text, THEN THE Filter_Model SHALL exclude that person, including a person with no Name records.
+13. WHEN the Given names field has the text "Torbjörn*", THE Filter_Model SHALL return the same persons as for the text "Torbjörn", and SHALL include a person whose stored given names are "Lars *Torbjörn" as well as a person whose stored given names are "Torbjörn".
+14. THE Filter_Model SHALL match the Given names, Surname, Birth surname, Title, Occupation and Notes fields partially, as a case-insensitive substring of the stored value, and SHALL NOT require equality or a match at the start of the value.
 
 ### Requirement 8: General tab, title, occupation and notes
 
@@ -436,6 +439,8 @@ This document was written after analysing the current code: `ui/dialogs/filter_d
 10. THE Person_List_Panel SHALL keep the existing person-id filters "Filtrera på DNA-träffar" and "Filtrera källans personer", with the interaction defined in OQ-16.
 11. THE Person_List_Panel SHALL keep the ancestor and descendant dots and the lineage of the main person unchanged.
 12. THE Person_List_Panel SHALL show the filter-active indication on the "Filter..." button without a count of Active_Conditions.
+13. WHEN a project is opened, created or closed, including a project that is loaded while another project is open, THE Person_List_Panel SHALL reset the Applied_State and the Edited_State of the Filter_Dialog to the Neutral_State, show all persons of the Project_Data in the person list, and remove the filter-active indication from the "Filter..." button (OQ-28, Resolved).
+14. WHEN the Person_List_Panel refreshes after an edit of the Project_Data, THE Person_List_Panel SHALL keep the Applied_State unchanged.
 
 ### Requirement 21: Preservation of existing functionality
 
@@ -444,12 +449,13 @@ This document was written after analysing the current code: `ui/dialogs/filter_d
 #### Acceptance Criteria
 
 1. THE Filter_Dialog SHALL preserve every filter function of the current FilterDialog that this specification does not explicitly remove, so that each preserved function accepts the same input and returns the same set of persons as before for 100% of the existing filter test cases.
-2. THE Filter_Dialog SHALL keep the title, given name, surname and occupation filters with their current matching behavior, where current matching behavior is the result produced by the existing `filter_persons` function for the same input.
+2. THE Filter_Dialog SHALL keep the title, given name, surname and occupation filters with their current matching behavior, where current matching behavior is the result produced by the existing `filter_persons` function for the same input, except for the documented difference in the treatment of the asterisk `*` in the Given names field (Requirement 7 criteria 2, 11 and 13, OQ-27, Resolved).
 3. THE Filter_Dialog SHALL replace the event type checkboxes and the birth, death and marriage year ranges with Event_Conditions (Requirements 10 to 12), where each Event_Condition with a chosen event type and a date range is the documented equivalent of the old filter for that event type, and SHALL keep the DNA cluster filter as the Cluster_Filter on the DNA_Clusters_Tab (OQ-3, Resolved).
 4. THE Filter_Dialog SHALL keep, in the Cluster_Filter, the cluster name autocomplete, offering the same suggestions as the current FilterDialog for the same typed input.
 5. WHEN the existing automated tests of the person list filter are run, THE Filter_Dialog SHALL pass them without modification for every function that OQ-3 and OQ-4 (both Resolved) keep as preserved.
 6. IF an existing automated test must change because a function is removed or replaced, THEN THE specification SHALL list that test together with the OQ-3 or OQ-4 decision (both Resolved) that allows the change, and no test SHALL change without such a listed decision.
 7. THE Filter_Dialog SHALL need no backward compatibility with the existing internal APIs `FilterCriteria`, `filter_persons` and `FilterDialog.filter_applied`, so that these APIs may be renamed, changed or removed without a compatibility layer.
+8. THE Filter_Dialog SHALL keep the matching behavior of the name, title and occupation filters (case-insensitive substring) with the single documented difference that the asterisk `*` is removed from the Given names search text and from the stored given names before matching, where the old filter matched an asterisk in the search text literally and therefore matched no person (OQ-27, Resolved).
 
 ### Requirement 22: Performance
 
@@ -699,3 +705,12 @@ Requirement 3.2 sets a minimum dialog size of 640 by 480 pixels, and the Glossar
 
 **Status: Resolved.** Cause of death is evaluated on the same death event as the rest of the Event_Condition.
 Requirement 15 criteria 5, 6 and 9 evaluate the cause of death requirement on the same death event that satisfies the other requirements of the Event_Condition, in line with Requirement 11.2. Missing cause of death then matches a person who has at least one death event without cause, even if another death event of the person has a cause. Recommended default: same-event evaluation, as written. Confirm.
+
+### OQ-27: Asterisk (call name marker) in name filters
+
+**Status: Resolved.** In stored given names the asterisk `*` marks the call name (tilltalsnamn). All name filtering matches partially (case-insensitive substring) and the asterisk is never part of the search text: the filter removes `*` from the Given names search text and from the stored given names before matching. A Given names search text consisting only of `*` (or whitespace and `*`) is treated as empty (no restriction, not an Active_Condition), and `Torbjörn*` behaves like `Torbjörn`. Surname, Birth surname, Title, Occupation and Notes match partially in the same way (Requirement 7 criterion 14, Requirement 8 criterion 2).
+Intended difference from the old filter: the old filter treated `*` in the search text literally, so such a search matched nothing. This is the only change to the matching behavior of the preserved name filters (Requirement 21 criteria 2 and 8).
+
+### OQ-28: Filter reset when a project is opened, created or closed
+
+**Status: Resolved.** The applied filter is reset to the Neutral_State whenever a project is opened or created (including when it is loaded over an open project) or closed. Ordinary refreshes after edits keep the filter (Requirement 20 criteria 13 and 14). This supersedes any earlier assumption that the filter is not reset when a new project is loaded over an open one.

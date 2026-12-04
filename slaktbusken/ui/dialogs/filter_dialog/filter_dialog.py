@@ -55,6 +55,7 @@ from slaktbusken.ui.swedish_locale import (
     FILTER_BUTTON_APPLY,
     FILTER_BUTTON_CANCEL,
     FILTER_BUTTON_OK,
+    FILTER_DIALOG_TITLE,
     FILTER_ERROR_APPLY_FAILED,
     FILTER_TAB_DNA_CLUSTERS,
     FILTER_TAB_EVENTS_PLACES,
@@ -67,7 +68,6 @@ from slaktbusken.ui.swedish_locale import (
 logger = logging.getLogger(__name__)
 
 MINIMUM_DIALOG_SIZE = (640, 480)
-FILTER_DIALOG_TITLE = "Filter"
 
 _TAB_LABELS: dict[str, str] = {
     TAB_GENERAL: FILTER_TAB_GENERAL,

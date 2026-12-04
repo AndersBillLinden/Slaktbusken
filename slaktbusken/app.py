@@ -1269,6 +1269,7 @@ class Application:
                 self._refresh_recent_projects_menu()
 
             self._update_status()
+            self._reset_person_list_filter()
             self._update_diagram_panel()
             self.main_window.statusBar().showMessage(
                 f"Projekt '{dialog.project_name}' skapat", 5000
@@ -1304,6 +1305,7 @@ class Application:
             self._refresh_recent_projects_menu()
 
             self._update_status()
+            self._reset_person_list_filter()
             self._update_diagram_panel()
             self.main_window.statusBar().showMessage("Projekt öppnat", 5000)
             self._show_recovery_message()
@@ -1560,6 +1562,7 @@ class Application:
         self.project_service.close_project()
         self._update_status()
         self._update_diagram_panel()
+        self._reset_person_list_filter()
         self.main_window.statusBar().showMessage("Projekt stängt", 5000)
 
     def show_main_person(self) -> None:
@@ -2529,6 +2532,7 @@ class Application:
             self._refresh_recent_projects_menu()
 
             self._update_status()
+            self._reset_person_list_filter()
             self._update_diagram_panel()
             self.main_window.statusBar().showMessage("Projekt öppnat", 5000)
             self._show_recovery_message()
@@ -2725,6 +2729,7 @@ class Application:
                 self.app_settings_service.add_recent_project(target_path)
                 self._refresh_recent_projects_menu()
                 self._update_status()
+                self._reset_person_list_filter()
                 self._update_diagram_panel()
                 if startup_mode == "default_project":
                     self.main_window.statusBar().showMessage(
@@ -2754,6 +2759,13 @@ class Application:
             )
             if startup_mode == "default_project":
                 self.app_settings_service.set_default_project(None)
+
+    def _reset_person_list_filter(self) -> None:
+        """Reset the applied person list filter (project opened, created, loaded or closed).
+
+        Not called on ordinary refreshes, which keep the Applied_State.
+        """
+        self.main_window.person_list_panel.reset_filter_model()
 
     def _update_status(self) -> None:
         """Update the main window status bar with current project state."""
@@ -2820,7 +2832,6 @@ class Application:
             panel.set_project_data(None)
             # Clear the person list when no project is open
             self.main_window.person_list_panel._display_list = []
-            self.main_window.person_list_panel.reset_filter_model()
             self.main_window.person_list_panel._apply_current_view()
 
 

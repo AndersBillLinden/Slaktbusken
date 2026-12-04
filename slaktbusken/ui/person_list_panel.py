@@ -1670,11 +1670,25 @@ class PersonListPanel(QWidget):
         return FilterEvaluator.evaluate(data, self._applied_filter_model)
 
     def reset_filter_model(self) -> None:
-        """Forget the applied filter (project closed): Neutral_State, no evaluation."""
+        """Forget the applied filter (project opened, created, loaded or closed).
+
+        Resets the applied model, the button text and the dialog's applied and
+        edited state to the Neutral_State, and returns to the all-persons view
+        (which also drops any person-id filter and refreshes the counter).
+        """
         self._applied_filter_model = FilterModel()
         self._update_filter_button_text()
         if self._filter_dialog is not None:
             self._filter_dialog.set_applied_model(FilterModel())
+        self._refreshing = True
+        try:
+            if self._toggle_button.isChecked():
+                # Leaving the filtered view rebuilds the list and the counter.
+                self._toggle_button.setChecked(False)
+            else:
+                self._apply_current_view()
+        finally:
+            self._refreshing = False
 
     def _update_filter_button_text(self) -> None:
         """Show a check mark on the filter button while a filter is active."""

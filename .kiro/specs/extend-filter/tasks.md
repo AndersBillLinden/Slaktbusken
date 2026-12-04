@@ -288,6 +288,17 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
 - [x] 15. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
+- [x] 16. Follow-up changes after review
+  - [x] 16.1 Reset the filter when a project is opened, created, loaded or closed
+    - Call `PersonListPanel.reset_filter_model()` from every path in `slaktbusken/app.py` (and `main_window.py` if needed) that opens, creates, loads or closes a project: open over an open project, open recent, startup project, GEDCOM import that creates a project, new project and close project
+    - Do not call it on ordinary refreshes after edits; the Applied_State stays unchanged there
+    - After the reset the person list shows all persons, the counter shows `Antal personer: N` and the filter button text is "Filter..."
+    - Add tests: filter applied, project opened through the real code path, filter reset (button text "Filter...", list unfiltered); filter applied, ordinary refresh, filter kept
+    - _Requirements: 20.5, 20.13, 20.14_
+  - [x] 16.2 Move `FILTER_DIALOG_TITLE` into `swedish_locale.py`
+    - Move `FILTER_DIALOG_TITLE` from `slaktbusken/ui/dialogs/filter_dialog/filter_dialog.py` to `slaktbusken/ui/swedish_locale.py` next to the other filter constants, import it in the dialog and update the tests that import it
+    - _Requirements: 24.1, 24.2_
+
 ## Notes
 
 - All tasks, including all tests, are required. Tasks 13.1 to 13.4 keep the existing test suite working after the API change and each is allowed by the design's "Existing tests that must change" table (OQ-3, OQ-4, Requirement 21.7).
@@ -316,7 +327,8 @@ Unit tests use `pytest`; property-based tests use Hypothesis (already a dev depe
     { "id": 8, "tasks": ["10.4", "10.7", "12.2"] },
     { "id": 9, "tasks": ["12.3", "13.4"] },
     { "id": 10, "tasks": ["13.5"] },
-    { "id": 11, "tasks": ["13.6"] }
+    { "id": 11, "tasks": ["13.6"] },
+    { "id": 12, "tasks": ["16.1", "16.2"] }
   ]
 }
 ```
