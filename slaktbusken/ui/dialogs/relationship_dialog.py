@@ -1218,8 +1218,11 @@ class RelationshipDialog(QDialog):
         dialog.setWindowTitle("Skriv ut relationsdiagram")
 
         if dialog.exec() == QDialog.DialogCode.Accepted:
+            from slaktbusken.ui.widgets.person_box import full_detail
+
             painter = QPainter(printer)
-            self._scene.render(painter)
+            with full_detail():
+                self._scene.render(painter)
             painter.end()
 
     # ------------------------------------------------------------------
