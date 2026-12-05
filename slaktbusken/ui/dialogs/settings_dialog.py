@@ -122,6 +122,8 @@ class SettingsDialog(QDialog):
             ancestry_depth=self._spin_ancestry.value(),
             descendants_depth=self._spin_descendants.value(),
             ancestry_compact=self._check_compact.isChecked(),
+            ancestry_unlimited=self._check_ancestry_unlimited.isChecked(),
+            descendants_unlimited=self._check_descendants_unlimited.isChecked(),
             background_color=self._bg_color,
             parentage_show_level=self._combo_parentage_show_level.currentData(),
             parentage_badge=self._check_parentage_badge.isChecked(),
@@ -420,6 +422,18 @@ class SettingsDialog(QDialog):
         self._spin_ancestry.setValue(settings.ancestry_depth)
         depth_layout.addRow("Antal generationer uppåt (anor):", self._spin_ancestry)
 
+        # "Visa alla" ignores the generation limit; the spinbox is disabled
+        # while it is ticked to show that its value is not used.
+        self._check_ancestry_unlimited = QCheckBox("Visa alla förfäder")
+        self._check_ancestry_unlimited.setToolTip(
+            "Bortse från generationsgränsen och visa alla kända förfäder"
+        )
+        self._check_ancestry_unlimited.toggled.connect(
+            lambda checked: self._spin_ancestry.setEnabled(not checked)
+        )
+        self._check_ancestry_unlimited.setChecked(settings.ancestry_unlimited)
+        depth_layout.addRow("", self._check_ancestry_unlimited)
+
         self._check_compact = QCheckBox("Kompakt vy")
         self._check_compact.setToolTip(
             "Minskar vertikalt utrymme för grenar med färre generationer"
@@ -432,6 +446,16 @@ class SettingsDialog(QDialog):
         self._spin_descendants.setMaximum(30)
         self._spin_descendants.setValue(settings.descendants_depth)
         depth_layout.addRow("Antal generationer nedåt (ättlingar):", self._spin_descendants)
+
+        self._check_descendants_unlimited = QCheckBox("Visa alla ättlingar")
+        self._check_descendants_unlimited.setToolTip(
+            "Bortse från generationsgränsen och visa alla kända ättlingar"
+        )
+        self._check_descendants_unlimited.toggled.connect(
+            lambda checked: self._spin_descendants.setEnabled(not checked)
+        )
+        self._check_descendants_unlimited.setChecked(settings.descendants_unlimited)
+        depth_layout.addRow("", self._check_descendants_unlimited)
 
         layout.addWidget(depth_group)
 

@@ -401,6 +401,10 @@ class AppSettingsService:
                 ancestry_depth=ds_data.get("ancestry_depth", 4),
                 descendants_depth=ds_data.get("descendants_depth", 4),
                 ancestry_compact=ds_data.get("ancestry_compact", False),
+                ancestry_unlimited=bool(ds_data.get("ancestry_unlimited", False)),
+                descendants_unlimited=bool(
+                    ds_data.get("descendants_unlimited", False)
+                ),
                 background_color=ds_data.get("background_color", "#f0f0f0"),
                 parentage_show_level=ds_data.get(
                     "parentage_show_level", "biological"

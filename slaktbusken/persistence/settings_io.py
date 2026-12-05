@@ -71,6 +71,10 @@ class DiagramSettings:
         ancestry_depth: Number of ancestor generations to display (1-30).
         descendants_depth: Number of descendant generations to display (1-30).
         ancestry_compact: Use compact layout for ancestry view.
+        ancestry_unlimited: When True, show all known ancestors regardless of
+            ancestry_depth (the depth value is then ignored).
+        descendants_unlimited: When True, show all known descendants regardless
+            of descendants_depth (the depth value is then ignored).
         background_color: Background color for the diagram canvas (hex string).
         parentage_show_level: Which parent set the diagram draws by default,
             one of "biological", "non_biological", or "all".
@@ -83,6 +87,8 @@ class DiagramSettings:
     ancestry_depth: int = 4
     descendants_depth: int = 4
     ancestry_compact: bool = False
+    ancestry_unlimited: bool = False
+    descendants_unlimited: bool = False
     background_color: str = "#f0f0f0"
     parentage_show_level: str = "biological"
     parentage_badge: bool = False
@@ -350,6 +356,8 @@ def _deserialize_settings(data: dict) -> ProjectSettings:
         ancestry_depth=diagram_data.get("ancestry_depth", 4),
         descendants_depth=diagram_data.get("descendants_depth", 4),
         ancestry_compact=diagram_data.get("ancestry_compact", False),
+        ancestry_unlimited=bool(diagram_data.get("ancestry_unlimited", False)),
+        descendants_unlimited=bool(diagram_data.get("descendants_unlimited", False)),
         background_color=diagram_data.get("background_color", "#f0f0f0"),
         parentage_show_level=diagram_data.get("parentage_show_level", "biological"),
         parentage_badge=diagram_data.get("parentage_badge", False),

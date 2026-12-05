@@ -788,10 +788,14 @@ class DiagramPanel(QWidget):
                 and self._person_box_config is not None
             ):
                 # Get ancestry depth and compact mode from the config
-                ancestry_depth = 4
+                # depth None means unlimited (show all known ancestors).
+                ancestry_depth: Optional[int] = 4
                 ancestry_compact = False
                 if hasattr(self, "_diagram_settings") and self._diagram_settings:
-                    ancestry_depth = self._diagram_settings.ancestry_depth
+                    if self._diagram_settings.ancestry_unlimited:
+                        ancestry_depth = None
+                    else:
+                        ancestry_depth = self._diagram_settings.ancestry_depth
                     ancestry_compact = self._diagram_settings.ancestry_compact
 
                 self._ancestry_view.render(
@@ -799,7 +803,7 @@ class DiagramPanel(QWidget):
                     self._project_data,
                     self._active_person_id,
                     self._person_box_config,
-                    depth=ancestry_depth - 1,
+                    depth=None if ancestry_depth is None else ancestry_depth - 1,
                     ancestor_set=ancestor_set,
                     descendant_set=descendant_set,
                     project_folder=self._project_folder,
@@ -826,16 +830,20 @@ class DiagramPanel(QWidget):
                 and self._person_box_config is not None
             ):
                 # Hämta djup för ättlingar från inställningar; standard 4
-                descendants_depth = 4
+                # None betyder obegränsat (visa alla kända ättlingar).
+                descendants_depth: Optional[int] = 4
                 if hasattr(self, "_diagram_settings") and self._diagram_settings:
-                    descendants_depth = self._diagram_settings.descendants_depth
+                    if self._diagram_settings.descendants_unlimited:
+                        descendants_depth = None
+                    else:
+                        descendants_depth = self._diagram_settings.descendants_depth
 
                 self._descendants_view.render(
                     self._scene,
                     self._project_data,
                     self._active_person_id,
                     self._person_box_config,
-                    depth=descendants_depth - 1,
+                    depth=None if descendants_depth is None else descendants_depth - 1,
                     ancestor_set=ancestor_set,
                     descendant_set=descendant_set,
                     project_folder=self._project_folder,

@@ -51,6 +51,10 @@ logger = logging.getLogger(__name__)
 # Layout constants
 _H_GAP = 60.0  # Horizontal gap between generation columns
 _V_GAP = 20.0  # Minimum vertical gap between boxes in same generation
+
+# Safety cap for "unlimited" depth (depth=None) so cyclic data cannot loop
+# forever. Far beyond any real number of generations.
+_UNLIMITED_DEPTH_CAP = 200
 _BOX_HEIGHT_ESTIMATE = 70.0  # Estimated box height for layout spacing
 
 
@@ -77,7 +81,7 @@ class AncestryView:
         project_data: ProjectData,
         active_person_id: str,
         config: PersonBoxConfig,
-        depth: int = 4,
+        depth: Optional[int] = 4,
         ancestor_set: Optional[set[str]] = None,
         descendant_set: Optional[set[str]] = None,
         project_folder: Optional[Path] = None,
@@ -91,7 +95,8 @@ class AncestryView:
             project_data: Projektdata med personer, familjer och händelser.
             active_person_id: ID för den aktiva personen.
             config: Konfiguration för personrutornas innehåll.
-            depth: Antal generationer att visa (1-30, standard 4).
+            depth: Antal generationer att visa (1-30, standard 4). None betyder
+                obegränsat: alla kända förfäder visas.
             ancestor_set: Mängd av person-ID:n som är direkta förfäder till huvudpersonen.
             descendant_set: Mängd av person-ID:n som är direkta ättlingar till huvudpersonen.
             project_folder: Path to the project folder for resolving media files.
@@ -131,8 +136,9 @@ class AncestryView:
         if descendant_set is None:
             descendant_set = set()
 
-        # Clamp depth to valid range
-        depth = max(1, min(30, depth))
+        # Clamp depth to valid range; None means unlimited (capped only so
+        # cyclic data cannot loop forever).
+        depth = _UNLIMITED_DEPTH_CAP if depth is None else max(1, min(30, depth))
 
         person = _find_person(project_data, active_person_id)
         if person is None:

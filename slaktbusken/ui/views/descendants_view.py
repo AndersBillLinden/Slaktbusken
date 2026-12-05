@@ -54,6 +54,10 @@ logger = logging.getLogger(__name__)
 # Layout-konstanter
 _H_GAP = 60.0  # Horisontellt avstånd mellan generationskolumner
 _V_GAP = 20.0  # Minimalt vertikalt avstånd mellan rutor
+
+# Säkerhetstak för "obegränsat" djup (depth=None) så att cyklisk data inte
+# kan loopa i all oändlighet. Långt bortom några verkliga släktled.
+_UNLIMITED_DEPTH_CAP = 200
 _BOX_HEIGHT_ESTIMATE = 70.0  # Uppskattad ruthöjd för layoutberäkning
 
 
@@ -79,7 +83,7 @@ class DescendantsView:
         project_data: ProjectData,
         active_person_id: str,
         config: PersonBoxConfig,
-        depth: int = 4,
+        depth: Optional[int] = 4,
         ancestor_set: Optional[set[str]] = None,
         descendant_set: Optional[set[str]] = None,
         project_folder: Optional[Path] = None,
@@ -92,7 +96,8 @@ class DescendantsView:
             project_data: Projektdata med personer, familjer och händelser.
             active_person_id: ID för den aktiva personen.
             config: Konfiguration för personrutornas innehåll.
-            depth: Antal generationer att visa (1-30, standard 4).
+            depth: Antal generationer att visa (1-30, standard 4). None betyder
+                obegränsat: alla kända ättlingar visas.
             ancestor_set: Mängd av person-ID:n som är direkta förfäder till huvudpersonen.
             descendant_set: Mängd av person-ID:n som är direkta ättlingar till huvudpersonen.
             project_folder: Path to the project folder for resolving media files.
@@ -127,8 +132,9 @@ class DescendantsView:
         if descendant_set is None:
             descendant_set = set()
 
-        # Begränsa djup till giltigt intervall
-        depth = max(1, min(30, depth))
+        # Begränsa djup till giltigt intervall; None betyder obegränsat (takas
+        # endast så att cyklisk data inte kan loopa i all oändlighet).
+        depth = _UNLIMITED_DEPTH_CAP if depth is None else max(1, min(30, depth))
 
         person = _find_person(project_data, active_person_id)
         if person is None:
