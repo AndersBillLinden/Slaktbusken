@@ -410,10 +410,15 @@ class MainWindow(QMainWindow):
         """Create toolbar with common actions."""
         self.toolbar = QToolBar("Huvudverktyg", self)
         self.toolbar.setObjectName("huvudverktyg")
+        # The checked (active view) button needs an explicit background and
+        # text colour: with only a border here, the Windows 11 style drew the
+        # label white on a white button in the light theme.
         self.toolbar.setStyleSheet("""
             QToolButton:checked {
-                border: 1px solid palette(mid);
-                border-radius: 2px;
+                background-color: palette(highlight);
+                color: palette(highlighted-text);
+                border-radius: 4px;
+                padding: 2px 6px;
             }
         """)
         self.addToolBar(self.toolbar)

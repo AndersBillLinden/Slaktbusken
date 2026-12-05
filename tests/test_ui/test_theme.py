@@ -173,3 +173,38 @@ def test_diagram_panel_canvas_follows_theme(qapp: QApplication) -> None:
 
     panel.set_theme("light")
     assert panel.scene.backgroundBrush().color().name() == "#abcdef"
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_checked_toolbar_button_label_is_readable(
+    qapp: QApplication, restore_theme, theme: str
+) -> None:
+    """The active-view toolbar button (e.g. Antavla) must not be white on white.
+
+    Regression: with only a border in the toolbar's :checked rule, the Windows 11
+    style drew the checked label white on a white button in the light theme.
+    """
+    from unittest.mock import MagicMock
+
+    from slaktbusken.ui.main_window import MainWindow
+
+    _apply(theme)
+    window = MainWindow(MagicMock())
+    window.show()
+    window.action_view_ancestry.setChecked(True)
+    qapp.processEvents()
+    try:
+        button = window.toolbar.widgetForAction(window.action_view_ancestry)
+        image = button.grab().toImage()
+        lightness = [
+            image.pixelColor(x, y).lightness()
+            for x in range(image.width())
+            for y in range(image.height())
+        ]
+        # Clear contrast between the label and its background.
+        assert max(lightness) - min(lightness) > 120
+        highlight = qapp.palette().highlight().color().name()
+        centre = image.pixelColor(2, image.height() // 2).name()
+        assert centre == highlight  # the checked button has the highlight fill
+    finally:
+        window.close()
